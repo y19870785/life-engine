@@ -1,24 +1,38 @@
 """一条命令开始试用：准备配置、取密钥、启动本地页面。
 
+默认使用**归档存储**（`~/.life-engine-x2/companion/<id>`）：同一个 `--name`
+每次启动都会接着上次的记录，而不是每次新建。`--new` 会把旧存储移到 `.bak-*`
+再新建，不删除任何东西。
+
 不做任何自动配置发现：端点/模型来自 `~/.life-engine-x2/model.json`，
 密钥只从环境变量 `X2_MODEL_API_KEY` 或本次终端输入获得，不写盘、不进日志。
 """
 import argparse
 import getpass
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'runtime')]
 
 from experience_x2 import DEFAULT_CONFIG, DEFAULT_HOME, load_character, network_guard, template
-from x2_runtime import Controller, X2Error, VERSION
+from x2_runtime import Controller, X2Error, VERSION, companion_path
 from x2_web import make_server
 import x2_model
 
 DEEPSEEK_DEFAULTS = {'endpoint': 'https://api.deepseek.com/v1/chat/completions', 'model': 'deepseek-chat'}
+NAME_LIMIT = 40
+
+
+def companion_id(name):
+    """名字到存储 id：同一个名字永远指向同一份记忆。"""
+    if type(name) is not str or not name.strip() or len(name) > NAME_LIMIT:
+        raise X2Error('COMPANION_NAME_INVALID', 'open')
+    return hashlib.sha256(('x2-companion:' + name.strip()).encode('utf-8')).hexdigest()[:32]
 
 
 def prepare_config(path, requested):
@@ -33,16 +47,34 @@ def prepare_config(path, requested):
     return True
 
 
+def retire_store(identifier):
+    """把旧存储改名留档；不删除、不覆盖。"""
+    path = companion_path(identifier)
+    if not path.is_dir():
+        return None
+    target = path.with_name(identifier + '.bak-' + time.strftime('%Y%m%d_%H%M%S'))
+    path.rename(target)
+    return target
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='X2 一条命令试用（真实模型 + 跨进程回忆）')
+    parser = argparse.ArgumentParser(description='X2 一条命令试用（真实模型 + 跨会话记忆）')
     parser.add_argument('--config', default=str(DEFAULT_CONFIG))
     parser.add_argument('--character', help='可选角色 JSON：{"name": "...", "prompt": "..."}')
     parser.add_argument('--provider', choices=['deepseek', 'custom'], default='deepseek',
                         help='新建配置时填哪一组端点/模型默认值')
+    parser.add_argument('--name', default='default', help='角色存储名；同名即同一段关系')
+    parser.add_argument('--new', action='store_true', help='把同名旧存储移到 .bak-* 后新建')
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args(argv)
     config_path = Path(args.config).expanduser()
     created = prepare_config(config_path, args.provider)
+    identifier = companion_id(args.name)
+
+    if args.new:
+        retired = retire_store(identifier)
+        if retired:
+            print('旧存储已留档：' + str(retired), flush=True)
 
     if created:
         print('已生成配置：' + str(config_path))
@@ -62,15 +94,23 @@ def main(argv=None):
         ledger = x2_model.Ledger(DEFAULT_HOME / 'ledger' / (config.authorization_id + '.json'), config)
         model = x2_model.ModelClient(config, ledger)
         character = load_character(args.character) if args.character else None
-        controller = Controller(model=model, character=character)
+        controller = Controller(identifier, model=model, character=character, portable=True)
         server = make_server(controller)
-        print(json.dumps(dict(version=VERSION, fixture=controller.identifier,
-                              url=server.launch_url, mode=controller.mode,
-                              model=config.model, budget=dict(
-                                  requests=config.max_requests_total,
-                                  input_tokens=config.max_input_tokens_total,
-                                  output_tokens=config.max_output_tokens_total)),
+        view = controller.view()
+        print(json.dumps(dict(version=VERSION, store=controller.identifier, name=args.name,
+                              resumed=controller.resumed, storage=controller.storage,
+                              sessions=view['sessions'], phase=view['phase'],
+                              recalls=len(view['recalls']), mode=controller.mode,
+                              model=config.model, url=server.launch_url,
+                              budget=dict(requests=config.max_requests_total,
+                                          input_tokens=config.max_input_tokens_total,
+                                          output_tokens=config.max_output_tokens_total)),
                          ensure_ascii=False), flush=True)
+        if controller.resumed:
+            print('接着上次的记录（已有 %d 段扮演、%d 条已接受回忆）。'
+                  % (view['sessions'], len(view['recalls'])), flush=True)
+        else:
+            print('已新建这段关系。下次用同样的 --name 启动就会接着它。', flush=True)
         print('在浏览器里打开上面的完整地址（含 #号后面的口令）。按 Ctrl+C 停止。', flush=True)
         if not args.no_browser:
             try:

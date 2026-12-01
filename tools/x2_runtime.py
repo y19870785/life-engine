@@ -77,6 +77,23 @@ def fixture_path(identifier):
     return path
 
 
+def companion_path(identifier):
+    """归档存储：用户自己的长期角色，放在主目录而不是临时目录。
+
+    与 fixture 的区别只在存放位置与"工具改动是否作废存储"：归档存储允许
+    tools/ 下的实现继续演进而不丢记忆，但 runtime 发布完整性仍在打开时校验。
+    """
+    if type(identifier) is not str or not re.fullmatch('[0-9a-f]{32}', identifier):
+        raise X2Error('COMPANION_ID_INVALID', 'isolation')
+    base = Path.home().absolute() / '.life-engine-x2' / 'companion'
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    base = checked_path(base)
+    path = checked_path(base / identifier)
+    if path.parent != base:
+        raise X2Error('COMPANION_PATH_DENIED', 'isolation')
+    return path
+
+
 def text(value, maximum=1200, empty=False):
     if type(value) is not str:
         raise X2Error('TEXT_INVALID')
@@ -216,23 +233,28 @@ def initialize(root):
 
 
 class Controller:
-    def __init__(self, identifier=None, *, fault=None, model=None, character=None):
+    def __init__(self, identifier=None, *, fault=None, model=None, character=None, portable=False):
         self.mutex = threading.RLock()
         self.fault = fault or (lambda stage: None)
         self.model = model
         self.character = character or CHARACTER
         self.mode = 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED' if model is None else 'MODEL_CONNECTED'
+        self.portable = portable
+        self.storage = 'COMPANION' if portable else 'FIXTURE'
         self.stack = contextlib.ExitStack()
         self.identifier = identifier or os.urandom(16).hex()
-        self.root = fixture_path(self.identifier)
+        self.root = companion_path(self.identifier) if portable else fixture_path(self.identifier)
+        self.resumed = identifier is not None and self.root.is_dir()
+        create = identifier is None or (portable and not self.resumed)
         try:
-            if identifier is None:
-                checked_path(MANAGED).mkdir(parents=True, exist_ok=True, mode=0o700)
+            if create:
+                if not portable:
+                    checked_path(MANAGED).mkdir(parents=True, exist_ok=True, mode=0o700)
                 self.root.mkdir(mode=0o700)
-            elif not self.root.is_dir():
+            elif not portable and not self.root.is_dir():
                 raise X2Error('FIXTURE_NOT_FOUND', 'open')
             self.stack.enter_context(d.locked(self.root, 'x2-ui', timeout=.3))
-            if identifier is None:
+            if create:
                 created, probe = initialize(self.root)
                 self.state = dict(version=VERSION, package=package_hash(), instance=created['instance'],
                                   probe=probe, sessions=[], pending=None, feedback=[], completed={})
@@ -243,7 +265,10 @@ class Controller:
                 for path in self.root.rglob('*'):
                     checked_path(path)
                 self.state = d.read(self.root / 'x2.json')
-                if self.state['version'] != VERSION or self.state['package'] != package_hash():
+                if self.state['version'] != VERSION:
+                    raise X2Error('FIXTURE_VERSION_MISMATCH', 'open')
+                if not portable and self.state['package'] != package_hash():
+                    # 合成 fixture 要求同一份代码；归档存储允许 tools/ 继续演进。
                     raise X2Error('FIXTURE_VERSION_MISMATCH', 'open')
                 validate_control(self.state)
                 self._open_repositories()
@@ -608,7 +633,7 @@ class Controller:
             checked_path(path)
         if d.read(self.root / 'x2.json') != self.state:
             raise X2Error('CONTROL_CHANGED', 'isolation')
-        if self.state['package'] != package_hash():
+        if not self.portable and self.state['package'] != package_hash():
             raise X2Error('PACKAGE_CHANGED', 'isolation')
         if d.registry(self.root / 'install') != self.registry_snapshot:
             raise X2Error('REGISTRY_CHANGED', 'isolation')
@@ -636,6 +661,7 @@ class Controller:
                 for turn in s['turns']:
                     turns.append({k: self.memory.get_memory(owner, DomainId.parse(turn[k]), history=True).content for k in ('user', 'model')})
             return dict(version=VERSION, fixture=self.identifier, mode=self.mode,
+                        storage=self.storage, resumed=self.resumed,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
                         recalls=[self.record_view(r) for r in selected],
