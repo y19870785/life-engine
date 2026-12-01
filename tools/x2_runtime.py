@@ -483,11 +483,16 @@ class Controller:
                  'model': self.memory.get_memory(owner, DomainId.parse(t['model']), history=True).content}
                 for t in session['turns']]
 
+    def _character_block(self, user_text):
+        render = getattr(self.character, 'system', None)
+        return render(user_text) if callable(render) else str(self.character)
+
     def _model_reply(self, session, user_text):
         if self.model is None:
             return REPLAY
         try:
-            messages = x2_model.build_messages(self.character, BOUNDARY, self._recall_block(user_text),
+            messages = x2_model.build_messages(self._character_block(user_text), BOUNDARY,
+                                               self._recall_block(user_text),
                                                self._recent_turns(session), user_text)
             return self.model.reply(messages)
         except x2_model.ModelError as exc:
@@ -662,6 +667,7 @@ class Controller:
                     turns.append({k: self.memory.get_memory(owner, DomainId.parse(turn[k]), history=True).content for k in ('user', 'model')})
             return dict(version=VERSION, fixture=self.identifier, mode=self.mode,
                         storage=self.storage, resumed=self.resumed,
+                        character_name=getattr(self.character, 'name', ''),
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
                         recalls=[self.record_view(r) for r in selected],

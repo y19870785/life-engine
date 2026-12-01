@@ -28,22 +28,15 @@ DEFAULT_CONFIG = DEFAULT_HOME / 'model.json'
 
 
 def load_character(path):
-    """可选的自备角色：只接受 name/prompt，边界文本仍由代码固定，不可被覆盖。"""
-    target = Path(path)
-    if not target.is_file() or target.stat().st_size > 16384:
-        raise X2Error('CHARACTER_FILE_INVALID', 'character')
+    """可选的自备角色：{name,prompt[,entries]} 或 Life Engine 角色卡计划 JSON。
+
+    扮演边界文本仍由代码固定，角色文件不能改写或关闭它。
+    """
+    import x2_character
     try:
-        data = json.loads(target.read_text(encoding='utf-8'))
-    except ValueError:
-        raise X2Error('CHARACTER_FILE_INVALID', 'character') from None
-    if not isinstance(data, dict) or set(data) - {'name', 'prompt'}:
-        raise X2Error('CHARACTER_FILE_INVALID', 'character')
-    name, prompt = data.get('name', ''), data.get('prompt', '')
-    if type(name) is not str or not name.strip() or len(name) > 60:
-        raise X2Error('CHARACTER_FILE_INVALID', 'name')
-    if type(prompt) is not str or not prompt.strip() or len(prompt) > 6000:
-        raise X2Error('CHARACTER_FILE_INVALID', 'prompt')
-    return '你是「' + name.strip() + '」。' + prompt.strip()
+        return x2_character.load(path)
+    except x2_character.CharacterError as exc:
+        raise X2Error(exc.code, 'character') from None
 
 
 def network_guard(event, args):
@@ -84,7 +77,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=False)
     mode.add_argument('--offline', action='store_true')
     mode.add_argument('--model', metavar='CONFIG', help='模型配置 JSON 路径（默认 ~/.life-engine-x2/model.json）')
-    parser.add_argument('--character', metavar='FILE', help='可选角色 JSON：{"name": "...", "prompt": "..."}')
+    parser.add_argument('--character', metavar='FILE', help='可选角色：{"name","prompt"} 简易 JSON，或 Life Engine 角色卡计划 JSON')
     args = parser.parse_args(argv)
     if args.command == 'template':
         print(json.dumps(template(), ensure_ascii=False, indent=2), flush=True)

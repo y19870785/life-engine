@@ -60,7 +60,7 @@ def retire_store(identifier):
 def main(argv=None):
     parser = argparse.ArgumentParser(description='X2 一条命令试用（真实模型 + 跨会话记忆）')
     parser.add_argument('--config', default=str(DEFAULT_CONFIG))
-    parser.add_argument('--character', help='可选角色 JSON：{"name": "...", "prompt": "..."}')
+    parser.add_argument('--character', help='可选角色：{"name","prompt"} 简易 JSON，或 Life Engine 角色卡计划 JSON')
     parser.add_argument('--provider', choices=['deepseek', 'custom'], default='deepseek',
                         help='新建配置时填哪一组端点/模型默认值')
     parser.add_argument('--name', default='default', help='角色存储名；同名即同一段关系')
