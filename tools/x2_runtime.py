@@ -1,4 +1,4 @@
-"""X2 离线薄控制器。只有受管合成 fixture，没有 Host 或模型适配器。"""
+"""X2 薄控制器。默认只有受管合成 fixture；接入模型时走显式注入的单一出口。"""
 import contextlib
 import hashlib
 import json
@@ -25,11 +25,18 @@ from life_engine.world_repository import WorldSnapshot
 from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
 from x2_selection import _select_highlights, select_recall, validate_query
+import x2_model
 
 PACKAGE = Path(__file__).resolve().parents[1]
-VERSION = 'X2-A-L1.1'
+VERSION = 'X2-B-L1.1'
 MANAGED = Path(tempfile.gettempdir()).absolute() / 'life-engine-x2-l1'
 PROBE_SHA = 'bd53cf99bcec4b24c80284df4a63371ccf4d245e9d72c16dda38a004a24ef705'
+
+CHARACTER = ('你是「灯塔守望者」，一名在灯塔里记录潮汐与往事的守夜人。'
+             '说话简短、具体，会自然提起你们一起经历过的事；不确定的事就说不确定，不编造。')
+BOUNDARY = ('以下内容都是角色扮演中的虚构经历，不是现实事实。'
+            '回忆只用于让对话自然接续；不要把它当成现实世界里发生过的事，也不要补写没发生过的细节。')
+REPLAY = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险。'
 
 
 class X2Error(Exception):
@@ -209,9 +216,12 @@ def initialize(root):
 
 
 class Controller:
-    def __init__(self, identifier=None, *, fault=None):
+    def __init__(self, identifier=None, *, fault=None, model=None, character=None):
         self.mutex = threading.RLock()
         self.fault = fault or (lambda stage: None)
+        self.model = model
+        self.character = character or CHARACTER
+        self.mode = 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED' if model is None else 'MODEL_CONNECTED'
         self.stack = contextlib.ExitStack()
         self.identifier = identifier or os.urandom(16).hex()
         self.root = fixture_path(self.identifier)
@@ -434,11 +444,38 @@ class Controller:
             raise X2Error('RECOVERY_REQUIRED', 'recovery')
         return record
 
+    def _recall_block(self, user_text):
+        """只给已接受、可见、来源为扮演的回忆；没有就是空，不塞占位。"""
+        visible = [r for r in self.memory.query(self.soul_session, limit=100).records if recall.is_recall(r)]
+        if not visible:
+            return ''
+        selected = select_recall(visible, validate_query(user_text, 6, 6), 6)
+        return '\n'.join('- ' + ' '.join(r.content.split())[:240] for r in selected)
+
+    def _recent_turns(self, session):
+        owner = OwnerMemoryContext(self.actor, scope(session['scope']))
+        return [{'user': self.memory.get_memory(owner, DomainId.parse(t['user']), history=True).content,
+                 'model': self.memory.get_memory(owner, DomainId.parse(t['model']), history=True).content}
+                for t in session['turns']]
+
+    def _model_reply(self, session, user_text):
+        if self.model is None:
+            return REPLAY
+        try:
+            messages = x2_model.build_messages(self.character, BOUNDARY, self._recall_block(user_text),
+                                               self._recent_turns(session), user_text)
+            return self.model.reply(messages)
+        except x2_model.ModelError as exc:
+            # 失败发生在写入之前，调用方可以原样重试；不落半轮、不消耗恢复日志。
+            raise X2Error('MODEL_FAILED', 'model:' + exc.code) from None
+
     def execute_pending(self):
         p = self.state['pending']
         session = self.current()
         action, data, key = p['action'], p['payload'], p['payload']['request']
         if action == 'turn':
+            # 模型调用必须发生在任何写入之前：失败时不留半轮，也不消耗恢复日志。
+            replay = self._model_reply(session, data['text'])
             owner, ctx = self.rp_context(session)
             moment = datetime.fromisoformat(p['time'])
             user = self.memory.create_owner_memory(owner, MemoryCollectionRevision(p['revision']),
@@ -446,7 +483,6 @@ class Controller:
                 provenance=Provenance(SourceType.USER_REPORT, key, moment, self.actor,
                                       RealityStatus.USER_CLAIMED, CanonStatus.ACCEPTED), audience=(ctx.viewer,))
             self.fault('after_user')
-            replay = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险。'
             model = self.memory.create_session_candidate(ctx, self.memory.collection_revision(owner),
                 IdempotencyIdentity('x2-turn', key + ':model'), content=replay, kind=MemoryKind.EPISODIC,
                 provenance=Provenance(SourceType.MODEL, key, moment, self.actor, RealityStatus.FICTIONAL,
@@ -554,6 +590,14 @@ class Controller:
                         self.save()
                     try:
                         self.execute_pending()
+                    except X2Error as error:
+                        if str(getattr(error, 'stage', '')).startswith('model'):
+                            # 模型失败发生在任何写入之前：清掉 pending，用户可直接重试。
+                            self.state['pending'] = None
+                            self.save()
+                            raise
+                        # 未能唯一确认提交结果，留 journal 给下次受控重开。
+                        raise X2Error('RECOVERY_REQUIRED', 'mutation') from None
                     except Exception:
                         # 未能唯一确认提交结果，留 journal 给下次受控重开。
                         raise X2Error('RECOVERY_REQUIRED', 'mutation') from None
@@ -591,7 +635,7 @@ class Controller:
                 owner = OwnerMemoryContext(self.actor, scope(s['scope']))
                 for turn in s['turns']:
                     turns.append({k: self.memory.get_memory(owner, DomainId.parse(turn[k]), history=True).content for k in ('user', 'model')})
-            return dict(version=VERSION, fixture=self.identifier, mode='OFFLINE_REPLAY / MODEL_NOT_CONNECTED',
+            return dict(version=VERSION, fixture=self.identifier, mode=self.mode,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
                         recalls=[self.record_view(r) for r in selected],

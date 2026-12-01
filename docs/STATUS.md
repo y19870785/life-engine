@@ -21,9 +21,11 @@
 | 项目 | 状态 |
 |---|---|
 | X2-A 离线 L1 | `MERGED / USER_TRIAL_PENDING`。试用卡：[X2-A](trials/X2-A.md) |
+| X2-B 真实模型 | 本分支 `CODE_READY / USER_TRIAL_PENDING`：单一受控模型出口，只有已接受回忆进入提示；模型失败不写半轮。试用卡：[X2-B](trials/X2-B.md) |
 | 回想链 | 扮演 → 候选 → 显式接受 → 新进程召回；来源 `roleplay_recall`，现实性 `fictional_shared_experience` |
 | 检索 | 词面命中（CJK n-gram）；同义改写仍是 `GAP`，不宣称语义能力 |
-| 真实模型 | **未接入体验**（X2-A 为固定离线回放）；下一阶段 X2-B 处理 |
+| 真实模型 | 已接入 X2 体验闭环（端点/模型/凭据引用全部来自固定配置，出网只在单次请求窗口内）|
+| 预算 | 请求数 / 输入 / 输出 token 三重硬上限，账本在 fixture 之外持久化；输入按 UTF-8 字节下界保守记账，**不宣称费用已封顶** |
 | 真实 Host / 渠道 / 发送 | `NOT_EXECUTED`；`REAL_SEND = NO` |
 | W1 角色卡 Host 路线 | 历史 `T1_FAILED / HOST_DEPENDENCY_GAP`，本轮未重测 |
 | Hermes memory provider | 本机有实现与历史模型观察；**不在 main**，本轮不证明当前安装版本 |
