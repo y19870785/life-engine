@@ -169,6 +169,98 @@ class NativeCardTests(unittest.TestCase):
         raw['data']['character_book']['entries'][0]['priority']=0
         self.assertIn('PRIORITY_NOT_IMPLEMENTED',rt.compile_plan(raw,'x')['entries'][0]['issues'])
 
+    def test_disabled_entry_with_out_of_range_setting_does_not_block_import(self):
+        """停用条目里残留的越界设置不应让整张卡导入失败。"""
+        raw = source()
+        raw['data']['character_book']['entries'].append({
+            'keys': [], 'content': '旧的历史总结', 'enabled': False,
+            'extensions': {'position': 1, 'depth': 9999, 'role': 0}})
+        value = rt.compile_plan(raw, 'x')
+        row = value['entries'][-1]
+        self.assertFalse(row['enabled'])
+        self.assertEqual(row['depth'], 4)
+
+    def test_enabled_entry_with_out_of_range_setting_is_still_rejected(self):
+        """启用条目仍然严格校验，不能因为停用条目的修复而放松。"""
+        raw = source()
+        raw['data']['character_book']['entries'].append({
+            'keys': ['总结'], 'content': '仍然启用', 'enabled': True,
+            'extensions': {'position': 1, 'depth': 9999, 'role': 0}})
+        with self.assertRaisesRegex(ValueError, 'INVALID_INTEGER_SETTING'):
+            rt.compile_plan(raw, 'x')
+
+    def test_entry_issue_requires_explicit_code_acknowledgement(self):
+        """条目级降级默认硬拒；按 issue 码显式接受后才放行，内容仍按字面保留。"""
+        raw = source()
+        raw['data']['character_book']['entries'].append({
+            'keys': ['冷却'], 'content': '这条带了未实现的冷却设置。', 'enabled': True,
+            'extensions': {'cooldown': 5}})
+        value = rt.compile_plan(raw, 'x')
+        row = value['entries'][-1]
+        self.assertIn('SETTING_NOT_IMPLEMENTED:cooldown', row['issues'])
+        value['options']['acknowledged'] = [i['id'] for i in value['issues']]
+        with self.assertRaisesRegex(ValueError, 'UNSUPPORTED_ENTRY'):
+            rt.validate(value)
+        value['options']['acknowledged'].append('entry-issue:SETTING_NOT_IMPLEMENTED')
+        rt.validate(value)
+        self.assertIn('未实现的冷却设置', row['content'], '接受后正文仍按字面保留')
+
+    def test_script_template_entry_acknowledged_by_code(self):
+        raw = source()
+        raw['data']['character_book']['entries'].append({
+            'keys': ['脚本'], 'content': '模板 <% mood %> 会保留成字面量。', 'enabled': True})
+        value = rt.compile_plan(raw, 'x')
+        self.assertIn('SCRIPT_OR_TEMPLATE_NOT_EXECUTED', value['entries'][-1]['issues'])
+        value['options']['acknowledged'] = [i['id'] for i in value['issues']]
+        with self.assertRaisesRegex(ValueError, 'UNSUPPORTED_ENTRY'):
+            rt.validate(value)
+        value['options']['acknowledged'].append('entry-issue:SCRIPT_OR_TEMPLATE_NOT_EXECUTED')
+        rt.validate(value)
+
+    def test_script_block_stripping_is_opt_in_and_keeps_narrative(self):
+        """默认保留原文字面；显式开启后只剔除不会执行的脚本块。"""
+        raw = source()
+        raw['data']['first_mes'] = (
+            '<story>灯亮着。</story>'
+            '<action_options><option_1>走进去。</option_1></action_options>'
+            '<UpdateVariable>_.assign("x.y[0]", "v");</UpdateVariable>'
+            '<StatusPlaceHolderImpl/>')
+        value = rt.compile_plan(raw, 'x')
+        self.assertIn('UpdateVariable', rt.opening(value))
+        self.assertIn('<story>', rt.opening(value))
+
+        value['options']['acknowledged'] = [i['id'] for i in value['issues']]
+        value['options']['drop_script_blocks'] = True
+        rt.validate(value)
+        stripped = rt.opening(value)
+        self.assertNotIn('UpdateVariable', stripped)
+        self.assertNotIn('StatusPlaceHolderImpl', stripped)
+        self.assertNotIn('_.assign', stripped)
+        self.assertIn('<story>灯亮着。</story>', stripped)
+        self.assertIn('走进去。', stripped)
+
+    def test_drop_script_blocks_must_be_bool(self):
+        value = rt.compile_plan(source(), 'x')
+        value['options']['acknowledged'] = [i['id'] for i in value['issues']]
+        value['options']['drop_script_blocks'] = 'yes'
+        with self.assertRaisesRegex(ValueError, 'INVALID_DROP_SCRIPT_BLOCKS'):
+            rt.validate(value)
+
+    def test_plan_reader_accepts_multi_megabyte_cards(self):
+        """大卡的计划会超过 1 MiB；读取上限必须容得下真实卡片。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'plan.json'
+            path.write_bytes(json.dumps({'k': 'a' * (2 * 1024 * 1024)}).encode('utf-8'))
+            self.assertGreater(len(ci.read(path)), 2 * 1024 * 1024)
+
+    def test_plan_reader_still_rejects_absurd_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'huge.json'
+            with open(path, 'wb') as handle:
+                handle.truncate(ci.hook.MAX_BYTES + 1)
+            with self.assertRaisesRegex(ValueError, 'FILE_TOO_LARGE'):
+                ci.read(path)
+
     def test_multi_card_content_is_not_reauthored(self):
         for name,description,scenario in [('伊岚','巡山的精灵。','玩家是同行的旅人。'),
             ('夏宁','喜欢画画的学生。','开学第一天。'),('周遥','深夜电台主持人。','节目刚刚结束。')]:

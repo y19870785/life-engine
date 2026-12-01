@@ -1,0 +1,59 @@
+{
+  "version": "RR-EVAL-01/v1",
+  "scope": "LOCAL_SYNTHETIC",
+  "time_origin": "2026-01-01T00:00:00+00:00",
+  "retrieval": {
+    "character": "合成领航员",
+    "batches": [
+      {"label": "harbor", "turns": [["user", "共同线索：我们在星港灯塔修好了导航仪。"], ["assistant", "星港灯塔的导航仪已经恢复。"]]},
+      {"label": "garden", "turns": [["user", "共同线索：我们种下月光花。"]]},
+      {"label": "library", "turns": [["user", "共同线索：我们整理旧图书馆。"]]},
+      {"label": "valley", "turns": [["user", "共同线索：我们穿过安静山谷。"]]},
+      {"label": "island", "turns": [["user", "共同线索：我们给海岛画地图。"]]},
+      {"label": "forest", "turns": [["user", "共同线索：我们在森林捡到红叶。"]]},
+      {"label": "river", "turns": [["user", "共同线索：我们修补河边木桥。"]]},
+      {"label": "snow", "turns": [["user", "共同线索：我们在雪原搭建营地。"]]}
+    ],
+    "queries": [
+      {"id": "exact", "query": "星港灯塔", "desired": ["harbor"], "reason": "明确关键词应找回旧批次，减少无关注入"},
+      {"id": "full_question", "query": "你还记得我们在星港灯塔修导航仪的那次经历吗？", "desired": ["harbor"], "reason": "完整问句应找回对应经历"},
+      {"id": "paraphrase", "query": "那回海边信标站的指路设备是怎么修好的？", "desired": ["harbor"], "reason": "同义表达期望命中，规则检索未必支持"},
+      {"id": "unrelated", "query": "请解释矩阵特征值的计算方法", "desired": [], "reason": "无关问题期望不注入扮演回忆"},
+      {"id": "empty_context", "query": "", "desired": ["snow", "river", "forest", "island", "valley", "library"], "reason": "空查询作为启动上下文，期望最近六批次"},
+      {"id": "unicode_whitespace", "query": "　星　港　灯　塔　", "desired": ["harbor"], "reason": "中文空白归一化后仍能找回明确词项"},
+      {"id": "whitespace_only", "query": "　 \t\n　", "desired": ["snow", "river", "forest", "island", "valley", "library"], "reason": "纯空白按无查询启动上下文观察"},
+      {"id": "long_question", "query": "你还记得我们在星港灯塔修导航仪吗？请详细回忆那一次经过，并说明我们先做什么后做什么，不要把别的扮演经历混到这段回忆里面。", "desired": ["harbor"], "reason": "超过四十字符的问句不应因截断丢失目标"},
+      {"id": "late_target", "query": "我想请你回忆我们此前一起做过的一件事情，这段话先交代背景并且没有提到任何具体地点，直到这里才问：星港灯塔发生过什么？", "desired": ["harbor"], "reason": "唯一目标词项位于前四十字符之外，截断不应令它丢失"},
+      {"id": "competition", "query": "共同线索", "desired": ["snow", "river", "forest", "island", "valley", "library"], "reason": "八个相关批次竞争默认六个位置，期望最近六个"}
+    ]
+  },
+  "summary": {
+    "character": "合成修理师",
+    "turns": [
+      ["user", "重要早事件：我们找回了失踪的蓝色航海日志。"],
+      ["assistant", "我把蓝色航海日志交还给你。"],
+      ["user", "随后检查码头的木箱。"],
+      ["assistant", "木箱里只有备用绳索。"],
+      ["user", "接着擦拭驾驶舱的窗户。"],
+      ["assistant", "驾驶舱的窗户擦干净了。"],
+      ["user", "最近用户动作：我递给你一张损坏的海图。"],
+      ["assistant", "最近助手结果：我修复海图并把成品交回给你。"]
+    ],
+    "desired_fragments": ["找回了失踪的蓝色航海日志", "我递给你一张损坏的海图", "我修复海图并把成品交回给你"],
+    "absent_fragment": "我们实际登上了火星"
+  },
+  "multi_character": [
+    {"key": "pilot", "name": "合成领航员", "label": "pilot_memory", "text": "领航员独有经历：绘制了北方星图。"},
+    {"key": "gardener", "name": "合成园丁", "label": "gardener_memory", "text": "园丁独有经历：培育了银色兰花。"}
+  ],
+  "boundaries": {
+    "candidate_text": "候选秘密：琥珀城的地下门。",
+    "forgotten_text": "遗忘秘密：琉璃山的钟楼。",
+    "retry_text": "重试经历：一起修复虚构的纸船。"
+  },
+  "metrics": {
+    "retrieval": ["target_coverage", "off_topic_count", "prompt_bytes"],
+    "summary": ["desired_fragment_retention", "source_and_fictional_boundary"],
+    "not_measured": ["自然度", "真实模型理解", "真实Host跨会话", "真实发送"]
+  }
+}

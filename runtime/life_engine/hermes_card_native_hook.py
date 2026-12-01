@@ -11,6 +11,9 @@ import subprocess
 from .hermes_card_runtime import assemble, validate
 
 PLUGIN = 'life-engine-character-card'
+# card.json 是编译后的计划（含 review_only.original 与世界书全文），
+# 大卡会自然超过 1 MiB；上限仍然存在，只是给真实卡片留出空间。
+CARD_MAX_BYTES = 8 * 1024 * 1024
 _turns = {}
 _lock = threading.RLock()
 _continuity = {}
@@ -35,6 +38,40 @@ def host_capabilities(home, raw):
             or any(not isinstance(t, str) or not t for t in data['allowed_tools'])):
         raise ValueError('CHARACTER_CAPABILITIES_BINDING_MISMATCH')
     return data
+
+
+def user_identity(home):
+    """共享的用户身份：Profile 覆盖 > 全局 > 卡片自带。
+
+    只覆盖 ``user_name`` / ``user_persona`` 两个选项；卡片的开场、关系称谓与
+    世界书正文保持作者原文。配置不可读或非法时忽略并记一次警告，绝不让
+    角色层把宿主的对话回合打挂。
+    """
+    candidates = (home / '.life-engine-user-identity.json',
+                  Path.home() / '.life-engine-user-identity.json')
+    for path in candidates:
+        try:
+            if not path.exists():
+                continue
+            if any(p.is_symlink() or (p.exists() and bool(getattr(p.lstat(), 'st_file_attributes', 0) & 0x400))
+                   for p in (path, *path.parents)) or path.stat().st_size > 16384:
+                raise ValueError('INVALID_USER_IDENTITY_FILE')
+            data = json.loads(path.read_bytes())
+            if not isinstance(data, dict):
+                raise ValueError('INVALID_USER_IDENTITY')
+            name = data.get('user_name')
+            persona = data.get('user_persona')
+            if name is not None and (not isinstance(name, str) or not name.strip() or len(name) > 120):
+                raise ValueError('INVALID_USER_NAME')
+            if persona is not None and (not isinstance(persona, str) or len(persona) > 8000):
+                raise ValueError('INVALID_USER_PERSONA')
+            return {'user_name': name.strip() if isinstance(name, str) else None,
+                    'user_persona': persona or None,
+                    'source': str(path)}
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).warning('user identity ignored (%s): %s', path, exc)
+            return None
+    return None
 
 
 def continuity_config(home):
@@ -151,10 +188,17 @@ def rewrite(**kwargs):
         return None
     try:
         path = home / 'plugins' / PLUGIN / 'card.json'
-        if path.is_symlink() or path.stat().st_size > 1024 * 1024:
+        if path.is_symlink() or path.stat().st_size > CARD_MAX_BYTES:
             raise ValueError('INVALID_CARD_FILE')
         raw = path.read_bytes()
         plan = json.loads(raw)
+        # 共享用户身份只覆盖 {{user}}/{{persona}} 两个选项，作者正文不动。
+        identity = user_identity(home)
+        if identity:
+            if identity.get('user_name'):
+                plan['options']['user_name'] = identity['user_name']
+            if identity.get('user_persona'):
+                plan['options']['user_persona'] = identity['user_persona']
         capabilities = host_capabilities(home, raw)
         if capabilities:
             # Intersect explicit owner permission with actual Host-offered tools.
@@ -239,7 +283,7 @@ def guard_tool(**kwargs):
         return None
     try:
         path = home / 'plugins' / PLUGIN / 'card.json'
-        if path.is_symlink() or path.stat().st_size > 1024 * 1024:
+        if path.is_symlink() or path.stat().st_size > CARD_MAX_BYTES:
             raise ValueError('INVALID_CARD_FILE')
         raw = path.read_bytes()
         plan = validate(json.loads(raw))

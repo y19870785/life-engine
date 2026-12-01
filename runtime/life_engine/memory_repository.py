@@ -13,6 +13,8 @@ class MemoryFailure(str, Enum):
     INVALID_SOURCE = 'MemoryInvalidSource'
     INVALID_ARGUMENT = 'MemoryInvalidArgument'
     CONTROL_REQUIRED = 'MemoryControlRequired'
+    QUERY_INCOMPLETE = 'MemoryQueryIncomplete'
+    HISTORY_NOT_APPEND_ONLY = 'MemoryHistoryNotAppendOnly'
 
 
 class MemoryRuntimeError(DomainError):

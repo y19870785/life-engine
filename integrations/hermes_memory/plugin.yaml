@@ -1,0 +1,3 @@
+name: life_engine
+version: 1.0.0
+description: "Life Engine 角色扮演回忆录：把每轮对话记进独立 World，并在退出后让 Soul 记得、且知道那是扮演。"

@@ -1,10 +1,12 @@
 """Memory 授权服务；不接宿主、模型、Story、Lore 或跨域 Bridge。"""
 from dataclasses import replace
 from datetime import datetime, timezone
+from datetime import datetime as _audit_datetime
 from functools import wraps
 import hashlib
 import hmac
 import secrets
+import time
 
 from .domain import (BindingStatus, CanonStatus, DomainError, DomainId, IdKind, SourceType, Provenance,
                      WorldKind, WorldStatus, require, check_id, RealityStatus)
@@ -15,6 +17,10 @@ from .memory_control import fingerprint, scope_values
 from .memory_repository import MemoryFailure as MC, MemoryRuntimeError, deny
 from .world_codec import provenance_dump
 from .world_repository import FailureCode as WC, WorldRuntimeError
+
+MAX_OWNER_SCAN_ROWS = 10000
+MAX_OWNER_SCAN_BYTES = 16 * 1024 * 1024
+MAX_OWNER_SCAN_SECONDS = 10
 
 
 def checked(method):
@@ -119,7 +125,6 @@ def validate_record(tx, record):
             deny(MC.AUTHORIZATION_DENIED)
 
 
-
 def recall_source_identity(provenance):
     """Canon/生命周期与正文修订不是换源；来源引用变化则必须重新验源。"""
     return (provenance.actor, provenance.source_type, provenance.source_id,
@@ -147,7 +152,6 @@ def validate_recall_write(tx, record, old):
             or (source.world.owner_id, source.world.soul_id) != (record.scope.owner_id, record.scope.soul_id)
             or source.timeline.scope.timeline_id != p.source_timeline_id):
         deny(MC.INVALID_SOURCE)
-
 
 
 def available(tx, record, seen=None):
@@ -243,7 +247,6 @@ class MemoryRuntime:
             deny(MC.AUTHORIZATION_DENIED)
         return self._create(context, expected_revision, identity, content, kind, provenance,
                             audience, subjects, ())
-
 
     def _create(self, context, expected, identity, content, kind, provenance, audience, subjects, lineage):
         record = MemoryRecord(DomainId.new(IdKind.MEMORY),context.scope,kind,content,1,provenance,audience,subjects,
@@ -411,6 +414,166 @@ class MemoryRuntime:
                                    query,limit,history,[str(r.memory_id) for r in result]])
             version = hmac.new(self._version_key,version_data.encode('ascii'),hashlib.sha256).hexdigest()
             return MemoryQueryResult(tuple(result),version)
+
+    @checked
+    def scan_owner_memory(self, context, *, query='', history=False, append_only=False,
+                          max_rows=MAX_OWNER_SCAN_ROWS, max_bytes=MAX_OWNER_SCAN_BYTES,
+                          max_seconds=MAX_OWNER_SCAN_SECONDS):
+        """Owner 的完整有界扫描；真 EOF 才返回，预算不足不返回部分记录。
+
+        时间为行边界协作式检查，不抢占锁等待或 SQLite 内部执行。
+        字节预算只统计 SQL 原始行的文本/blob，不宣称是 Python 内存峰值。
+        """
+        from .memory_sqlite_repository import SCOPE_SQL, load_record
+        if type(context) is not OwnerMemoryContext:
+            deny(MC.AUTHORIZATION_DENIED)
+        bounded_text(query, MAX_QUERY_BYTES, empty=True)
+        require(history, bool)
+        if type(append_only) is not bool or (append_only and (query != '' or history)):
+            deny(MC.INVALID_ARGUMENT)
+        for value, maximum in ((max_rows, MAX_OWNER_SCAN_ROWS),
+                               (max_bytes, MAX_OWNER_SCAN_BYTES),
+                               (max_seconds, MAX_OWNER_SCAN_SECONDS)):
+            if type(value) is not int or not 1 <= value <= maximum:
+                deny(MC.INVALID_ARGUMENT)
+        deadline = time.monotonic() + max_seconds
+
+        def check_time():
+            if time.monotonic() >= deadline:
+                deny(MC.QUERY_INCOMPLETE)
+
+        check_time()
+        with self.repository.transaction() as tx:
+            authorize(tx, context, owner=True)
+            check_time()
+            sql = 'SELECT m.* FROM world_memories m WHERE ' + ' AND '.join(
+                'm.' + column + '=?' for column in ('owner_id', 'soul_id', 'world_id', 'timeline_id'))
+            if append_only:
+                # 证明追加历史前不能过滤候选、隐藏或删除行，否则合法历史会像悬空审计。
+                pass
+            elif not history:
+                sql += " AND m.lifecycle='live' AND json_extract(m.provenance,'$.canon_status')='accepted'"
+            else:
+                sql += " AND m.lifecycle<>'tombstoned'"
+            sql += ' AND instr(m.content,?)>0 ORDER BY m.memory_id'
+            check_time()
+            cursor = tx.db.execute(sql, [*scope_values(context.scope), query])
+            check_time()
+            result, rows, raw_bytes = [], 0, 0
+
+            def read_row(cursor):
+                nonlocal rows, raw_bytes
+                check_time()
+                row = cursor.fetchone()
+                check_time()
+                if row is None:
+                    return None
+                rows += 1
+                raw_bytes += sum(len(value.encode('utf-8')) if isinstance(value, str) else len(value)
+                                 for value in row if isinstance(value, (str, bytes)))
+                if rows > max_rows or raw_bytes > max_bytes:
+                    deny(MC.QUERY_INCOMPLETE)
+                return row
+
+            raw_records = {}
+            while True:
+                row = read_row(cursor)
+                if row is None:
+                    break
+                record = load_record(tx.db, row)
+                try:
+                    validate_record(tx, record)
+                except ValueError:
+                    from .world_repository import fail
+                    fail(WC.STORAGE_CORRUPT)
+                if append_only:
+                    raw_records[str(record.memory_id)] = record
+                # 过滤掉的原始候选也已经消耗预算，不能靠隐藏记录绕过资源上限。
+                eligible = not tx.blocked(context.scope, memory_id=record.memory_id)
+                if eligible:
+                    eligible = (all(available(tx, tx.get(context.scope, source)) for source in record.lineage)
+                                if history else available(tx, record))
+                if append_only:
+                    eligible = (eligible and record.lifecycle is MemoryLifecycle.LIVE
+                                and record.provenance.canon_status is CanonStatus.ACCEPTED)
+                if eligible:
+                    result.append(record)
+                check_time()
+            if append_only:
+                from .world_repository import fail
+                known_actions = {'create', 'accept', 'reject', 'supersede', 'audience_change',
+                                 'hide', 'unhide', 'delete'}
+                check_time()
+                audit = tx.db.execute('SELECT * FROM memory_operations WHERE world_id=? AND timeline_id=? '
+                                      'ORDER BY sequence', (str(context.scope.world_id),
+                                                            str(context.scope.timeline_id)))
+                check_time()
+                ordered_ids, referenced, created, born = [], set(), set(), set()
+                previous_sequence, revision, nonappend = 0, 0, False
+                while True:
+                    row = read_row(audit)
+                    if row is None:
+                        break
+                    try:
+                        if (type(row['sequence']) is not int or row['sequence'] <= previous_sequence
+                                or type(row['revision']) is not int or row['revision'] != revision + 1
+                                or row['action'] not in known_actions):
+                            fail(WC.STORAGE_CORRUPT)
+                        mid = row['memory_id']
+                        check_id(DomainId.parse(mid), IdKind.MEMORY)
+                        check_id(DomainId.parse(row['actor']), IdKind.PRINCIPAL)
+                        # 审计解析不使用可注入的记录创建时钟。
+                        moment = _audit_datetime.fromisoformat(row['created_at'])
+                        if moment.utcoffset() is None or mid not in raw_records:
+                            fail(WC.STORAGE_CORRUPT)
+                        if row['predecessor'] is not None:
+                            check_id(DomainId.parse(row['predecessor']), IdKind.MEMORY)
+                            if row['predecessor'] not in raw_records:
+                                fail(WC.STORAGE_CORRUPT)
+                        if row['action'] == 'create':
+                            if mid in born or row['predecessor'] is not None:
+                                fail(WC.STORAGE_CORRUPT)
+                            created.add(mid)
+                            born.add(mid)
+                        else:
+                            if row['action'] in {'accept', 'reject', 'supersede', 'audience_change'}:
+                                if (mid in born or row['predecessor'] not in born
+                                        or str(raw_records[mid].predecessor) != row['predecessor']):
+                                    fail(WC.STORAGE_CORRUPT)
+                                born.add(mid)
+                            elif mid not in born or (row['action'] != 'delete' and
+                                    (str(raw_records[mid].predecessor) if raw_records[mid].predecessor else None)
+                                    != row['predecessor']):
+                                fail(WC.STORAGE_CORRUPT)
+                            nonappend = True
+                    except (ValueError, TypeError, KeyError, IndexError):
+                        fail(WC.STORAGE_CORRUPT)
+                    previous_sequence, revision = row['sequence'], row['revision']
+                    referenced.add(mid)
+                    ordered_ids.append(mid)
+                    check_time()
+                try:
+                    collection_revision = tx.revision(context.scope).value
+                except ValueError:
+                    fail(WC.STORAGE_CORRUPT)
+                if revision != collection_revision or referenced != set(raw_records):
+                    fail(WC.STORAGE_CORRUPT)
+                # 所有审计均校验完才报告合法非追加，不能提前返回遮住后续损坏行。
+                if nonappend or len(result) != len(raw_records):
+                    deny(MC.HISTORY_NOT_APPEND_ONLY)
+                if len(ordered_ids) != len(raw_records) or created != set(raw_records):
+                    fail(WC.STORAGE_CORRUPT)
+                result = [raw_records[mid] for mid in ordered_ids]
+            version_data = fingerprint([
+                'owner-complete-scan-v1', self.repository.runtime_id, self.repository.generation,
+                scope_values(context.scope), str(context.principal.principal_id),
+                tx.revision(context.scope).value, len(tx.entries), query, history,
+                [str(record.memory_id) for record in result]] + (['append-only-audit-order-v1'] if append_only else []))
+            version = hmac.new(self._version_key, version_data.encode('ascii'), hashlib.sha256).hexdigest()
+            check_time()
+            answer = MemoryQueryResult(tuple(result), version)
+        check_time()
+        return answer
 
     @checked
     def get_memory(self, context, memory_id, *, history=False):
