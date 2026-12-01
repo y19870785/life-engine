@@ -1,40 +1,30 @@
 # Life Engine
 
+> **当前状态看这里**：[STATUS.md](docs/STATUS.md)（单一状态源）。
+> 角色扮演结束后 Soul 仍记得那段经历、并明确知道那是扮演：见
+> [角色扮演回忆录](docs/ROLEPLAY-RECALL.md)（含可亲手执行的试用卡）。
+
 角色卡接入 Hermes 的实验工具：见[角色卡预览、导入、验证与回退](docs/HERMES-CHARACTER-CARD-IMPORT.md)。原生 V1 在独立命名 Profile 的 CLI / Chat Completions 请求中运行原卡提示、开场、示例对白和世界书兼容子集；可另行启用 [V2 跨会话连续性试用](docs/HERMES-CHARACTER-CONTINUITY-V2.md)，将可靠保存的用户原话与候选剧情接入独立 World、Memory 和 Story。[统一创建角色故事入口](docs/HERMES-CHARACTER-ONBOARDING.md) 支持故事介绍、开场选择和新 Profile 的能力与连续性安装。脚本、变量与语义记忆整理仍需后续实现。
 
 > **X1 体验试用入口**：如果要试“跨会话记忆与 Agent 虚拟日常”，先按 [X1 本地试用说明](docs/planning/EXPERIENCE-FIRST-X1-TRIAL.md)使用隔离合成实例。`hermes-prompt` 只生成可手动复制到独立 Hermes 测试 Profile 的提示；这不是自动 Host 接入。下文 v0.2/legacy 安装步骤不能用于把 X1 样机接入现有 Hermes 主 Profile，也不授权插件加载、Gateway 重启或真实发送。
 
-> **CURRENT — 角色代码与 Host 证据**：原生卡片、普通文本连续性、工具权限交集和统一导入入口属于有明确范围的角色试用代码。完整 W1 T1 仍为 `T1_FAILED / HOST_DEPENDENCY_GAP`，T2 `BLOCKED`；代码合并与 CI 不代表真实 Host 或完整角色体验验收。来源、历史固定对象和限制见 [角色体验基线](docs/planning/W0-W1-CHARACTER-BASELINE.md)；最新合并状态以 [#56](https://github.com/y19870785/life-engine/pull/56)、[#57](https://github.com/y19870785/life-engine/pull/57)、[#58](https://github.com/y19870785/life-engine/pull/58)、[#59](https://github.com/y19870785/life-engine/pull/59) 和 [main](https://github.com/y19870785/life-engine/tree/main) 为准。
+角色代码的来源、固定验收对象和历史限制见[角色体验基线](docs/planning/W0-W1-CHARACTER-BASELINE.md)。代码合并与 CI 不代表真实 Host 或完整角色体验验收；当前范围与门禁统一见[STATUS](docs/STATUS.md)。
 
 **让同一个 Agent 跨会话、重启、长期关系和未来 Host 迁移，持续生活在同一时间线中。**
 
-Life Engine 是 Host-neutral 的长期 Personal Agent Runtime。当前开发主线是 Soul Continuity：使同一个 Agent 的身份、经历、记忆、关系、自我叙事和生活状态跨会话与进程重启保持可验证的连续性，并为未来模型变化和 Host 迁移建立可靠边界。已有 Hermes / OpenClaw 接入与世界、记忆、故事、主动行为能力继续保留。
+Life Engine 是 Host-neutral 的长期 Personal Agent Runtime。长期目标是使同一个 Agent 的身份、经历、记忆、关系、自我叙事和生活状态跨会话与进程重启保持可验证的连续性，并为未来模型变化和 Host 迁移建立可靠边界。已有 Hermes / OpenClaw 接入与世界、记忆、故事、主动行为能力继续保留。
 
-> **v0.3 开发预览 · CURRENT**：Soul Continuity = **ACTIVE_MAINLINE**；Host Integration / Real Delivery = **DEFERRED**；Full Private RP = **FROZEN_EXTERNAL_BLOCKER**。SP-006S0 与 M1-P0 文档已完成；M1-A 原语探针为 E0_SYNTHETIC_PARTIAL，正式实施准入仍待证明；A2-R1 本地 provider transport 已 DONE（implementation commit `a552a2d0846ff024b930d0d802228b863a6da74f`），真实 Host plugin load、delivery、SENT 与 ACK 仍未取得，`REAL_SEND = NO`。此前治理决定见[历史记录](docs/architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)。
-
-| 能力 | 当前状态 |
-| --- | --- |
-| World Runtime、World Memory、Lore、Story、Prompt Runtime、Controlled Bridge、Character Card Import | **DONE**（Core Runtime） |
-| Soul Continuity | **ACTIVE MAINLINE**（架构与 Runtime 后续阶段须分别授权；既有 Host Sandbox 可另行授权受控测试） |
-| Living Core、Session World revision fence、只读 operation recovery | **DONE**（A1、B0、B1；Core 自动验证） |
-| Living Host Authority / Dedicated Provider Transport | **DONE**（本地实现；真实 Host plugin load、provider delivery 尚未验证） |
-| Host Integration / Real Delivery | **DEFERRED / NOT AUTHORIZED**（A2 retry、HLV4-B、Adapter Stabilization） |
-| Full Private RP on Hermes / OpenClaw | **FROZEN_EXTERNAL_BLOCKER**（Core RP Runtime 保留，官方 Host final-output 边界仍缺） |
+当前主线、各阶段完成范围、测试证据及 Host/发送门禁只在[STATUS](docs/STATUS.md)维护。
+此前 Soul Continuity 主线治理决定见[历史记录](docs/architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)，不作为当前开工指令。
 
 **HISTORICAL_EVIDENCE — 2026-09-30**：Life Engine 在 Hermes 0.21.3 的独立测试 Profile 中完成一次 canonical sandbox 综合评测。历史证据包括插件加载与实例绑定、Owner 识别与错误身份拒绝、Soul Continuity context、上一轮一次受控真实 Discord 文字发送的证据、综合评测本轮 Organic Contact 静默判定、持久性及备份/恢复；详见[脱敏历史记录](docs/validation/HERMES-COMPREHENSIVE-EVALUATION-2026-09-30.md)。一次发送不是自然 eligible organic contact 链路通过，边界仍为 **SENT / ACK UNKNOWN**。
 
-ACK_VALIDATOR = HOST_GAP；Hermes Living只读/生命周期/fake dry-run已确认，真实Living发送尚未取得；OpenClaw real Host validation仍未取得；H1/H2 blocker保留。Full Private RP 的封存不删除 World / RP Core。DATA_SCHEMA = 8，Schema Signature = SP-005A-living-runtime-v1，Prompt Template = SP-004K-prompt-v1；SP-005A2-P1 = RESEQUENCED_UNDER_SOUL_CONTINUITY_MAINLINE / NOT AUTHORIZED，PROMPT_TEMPLATE_UPGRADE_REQUIRED = YES。
-
 ## 当前阶段
 
-- Current Mainline: Soul Continuity = ACTIVE_MAINLINE；SP-006S0 = DONE；M1-P0 文档已完成；M1-A_PRIMITIVE_GATE_PENDING。W0/W1 为独立的有界角色试用验证。
-- Current Completed Gate: HLV0～HLV3、HLV4-R0/R1/A0/A1/A2-R0/A2-R1 = DONE
-- GOV-SOUL-ROADMAP1 Governance Base: `a552a2d0846ff024b930d0d802228b863a6da74f`（治理 PR 开工时的 canonical main）
-- Architecture Content: APPROVED_ARCHITECTURE_BASELINE；M1 Runtime / Schema / Migration、M1.x、M2 = NOT AUTHORIZED
-- Long-term Roadmap: [长期路线与阶段治理](docs/planning/LIFE-ENGINE-DEVELOPMENT-ROADMAP.md)
-- Soul Continuity 已审规划基线：[后续开发计划](docs/planning/SOUL-CONTINUITY-DEVELOPMENT-PLAN.md)（M1 与 M2 之间的 Continuity Proof / Simulation Gate；`NOT_EXECUTION_AUTHORIZATION`）
-
-Roadmap state != execution authorization。SP-006S0、M1-P0 文档完成，以及 M1-A 隔离原语探针，都不等于正式 M1-A 实施或准入通过。P1 已重排但未授权；Memory Evolution V1 属 Soul Continuity 主线、PLANNED / NOT AUTHORIZED；阶段顺序见[SP-006S0 实施计划](docs/planning/SP-006S0-IMPLEMENTATION-PLAN.md)。DATA_SCHEMA=8、Schema Signature=SP-005A-living-runtime-v1、Prompt Template=SP-004K-prompt-v1、PROMPT_TEMPLATE_UPGRADE_REQUIRED=YES 保持不变；W0/W1 仅允许已审对象在新隔离 Profile 中受控验证，REAL_SEND = NO。
+从[状态页](docs/STATUS.md)进入[角色回忆录本地规划](docs/planning/ROLEPLAY-RECALL-NEXT-PLAN-2026-10-22.md)及各切片试用卡。
+更远期方向保留在[长期路线与阶段治理](docs/planning/LIFE-ENGINE-DEVELOPMENT-ROADMAP.md)及
+[Soul Continuity 已审规划基线](docs/planning/SOUL-CONTINUITY-DEVELOPMENT-PLAN.md)。
+路线图、历史门禁完成或测试通过都不自动构成后续阶段、真实 Host、模型或发送授权。
 
 ## 用起来是什么感觉？
 
