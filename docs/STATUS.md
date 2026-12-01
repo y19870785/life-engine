@@ -16,6 +16,9 @@
 | `7ef9ebd` | LE-RESET-01 审计、体验优先路线与能力证据矩阵（#64） |
 | `9fd861d` | X2-A 离线隔离聊天与跨进程回忆闭环（#65）：`tools/experience_x2.py` + Web 入口；CI 四矩阵 SUCCESS |
 | 本提交 | 回忆录 Core 与 Hermes 记忆 provider 加固：写入安全门、Owner 完整有界扫描、游标/追加证明、检索与摘要质量、flush/manage/eval 工具；全量 923 项 OK（skipped=4） |
+| `3fa3bd6` | CI 修复：冻结语料固定为 LF（Windows 检出曾把它转成 CRLF，导致 `CORPUS_HASH_MISMATCH`） |
+
+接手规划见 [LEAD-PLAN-2026-12-02](planning/LEAD-PLAN-2026-12-02.md)。
 
 ## 当前裁定
 
