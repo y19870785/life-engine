@@ -187,15 +187,18 @@ class ProviderConfigTests(unittest.TestCase):
         touched = []
         def lstat(path, *args, **kwargs):
             touched.append(('lstat', path))
-            self.assertEqual(path, self.settings)
+            self.assertEqual(Path(path).resolve(), self.settings.resolve())
             return original_lstat(path, *args, **kwargs)
         def read(path, *args, **kwargs):
             touched.append(('read', path))
-            self.assertEqual(path, self.settings)
+            self.assertEqual(Path(path).resolve(), self.settings.resolve())
             return original_read(path, *args, **kwargs)
         with mock.patch.object(Path, 'lstat', lstat), mock.patch.object(Path, 'read_text', read):
             provider = self.module.LifeEngineMemoryProvider()
-        self.assertEqual(touched, [('lstat', self.settings), ('read', self.settings)])
+        # Windows 上父目录可能以 8.3 短路径（RUNNER~1）出现在 mock 记录里，
+        # 与设置项的书写形式不同；比较前统一 resolve，断言内容不变。
+        self.assertEqual([(kind, Path(path).resolve()) for kind, path in touched],
+                         [('lstat', self.settings.resolve()), ('read', self.settings.resolve())])
         self.factory.assert_not_called()
         self.assertEqual(provider.unavailable_reason(), '')
         with mock.patch.object(Path, 'lstat', side_effect=OSError('SECRET-ENTRY')):
