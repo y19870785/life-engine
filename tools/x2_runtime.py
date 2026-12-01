@@ -34,6 +34,17 @@ PROBE_SHA = 'bd53cf99bcec4b24c80284df4a63371ccf4d245e9d72c16dda38a004a24ef705'
 
 CHARACTER = ('你是「灯塔守望者」，一名在灯塔里记录潮汐与往事的守夜人。'
              '说话简短、具体，会自然提起你们一起经历过的事；不确定的事就说不确定，不编造。')
+CHARACTER_NAME = '灯塔守望者'
+
+
+class _TextCharacter:
+    """纯文本角色：保持既有调用方式，不额外包装。"""
+
+    def __init__(self, text, name=''):
+        self.text, self.name = text, name
+
+    def system(self, user_text=''):
+        return self.text
 BOUNDARY = ('以下内容都是角色扮演中的虚构经历，不是现实事实。'
             '回忆只用于让对话自然接续；不要把它当成现实世界里发生过的事，也不要补写没发生过的细节。')
 REPLAY = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险。'
@@ -237,7 +248,9 @@ class Controller:
         self.mutex = threading.RLock()
         self.fault = fault or (lambda stage: None)
         self.model = model
-        self.character = character or CHARACTER
+        self.character = character or _TextCharacter(CHARACTER, CHARACTER_NAME)
+        if isinstance(self.character, str):
+            self.character = _TextCharacter(self.character, CHARACTER_NAME)
         self.mode = 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED' if model is None else 'MODEL_CONNECTED'
         self.portable = portable
         self.storage = 'COMPANION' if portable else 'FIXTURE'
@@ -650,6 +663,26 @@ class Controller:
                     source_world=str(p.source_world_id), source_timeline=str(p.source_timeline_id),
                     source_reference=p.source_id, predecessor=str(record.predecessor))
 
+    def next_hint(self):
+        """下一步该做什么：把"不点就会忘"讲清楚，而不是只禁用按钮。"""
+        s = self.state['sessions'][-1] if self.state['sessions'] else None
+        if s is None:
+            return ('START', '点「新建扮演」开始这一段。')
+        phase, turns = s['phase'], len(s['turns'])
+        if phase == 'roleplay':
+            if not turns:
+                return ('NEEDS_TURN', '先在下面写一句，点「记录一轮」。')
+            return ('NEEDS_FINISH', '还在扮演中。关掉之前点「生成候选回忆」，否则这一段不会被记住。')
+        if phase == 'interrupted':
+            return ('NEEDS_FINISH', '上次的扮演没有收尾——点「生成候选回忆」把它变成记忆，否则关掉就没了。')
+        if phase == 'candidate':
+            return ('NEEDS_ACCEPT', '有候选回忆待确认。点「明确接受」，它才会进入跨会话记忆。')
+        if phase == 'accepted':
+            return ('READY_TO_END', '已经记住了。点「结束扮演」，之后可以再开一段。')
+        if phase == 'ended':
+            return ('READY_TO_NEW', '这段已收尾。可以「新建扮演」接着来，或直接查询之前的回忆。')
+        return ('UNKNOWN_PHASE', '阶段未知，请停止并重开。')
+
     def view(self, query=''):
         with self.mutex:
             self.check_integrity()
@@ -665,9 +698,11 @@ class Controller:
                 owner = OwnerMemoryContext(self.actor, scope(s['scope']))
                 for turn in s['turns']:
                     turns.append({k: self.memory.get_memory(owner, DomainId.parse(turn[k]), history=True).content for k in ('user', 'model')})
+            step, hint = self.next_hint()
             return dict(version=VERSION, fixture=self.identifier, mode=self.mode,
                         storage=self.storage, resumed=self.resumed,
                         character_name=getattr(self.character, 'name', ''),
+                        next_step=step, hint=hint,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
                         recalls=[self.record_view(r) for r in selected],

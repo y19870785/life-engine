@@ -20,11 +20,24 @@ async function call(path, body) {
 }
 function render(value) {
   state = value;
-  $('identity').textContent = `${value.version} · fixture ${value.fixture} · 阶段 ${value.phase} · ${value.sessions}/7 故事`;
-  $('reopen').textContent = `py -3.12 -I -S -B -X utf8 tools/experience_x2.py start --fixture ${value.fixture} --offline`;
+  const live = String(value.mode || '').startsWith('MODEL_CONNECTED');
+  const companion = value.storage === 'COMPANION';
+  $('tag').textContent = live ? 'Life Engine · X2 · 真实模型' : 'Life Engine · X2 · 离线回放';
+  $('subtitle').textContent = live
+    ? `角色：${value.character_name || '未命名'} · ${companion ? '归档存储（会记住）' : '临时存储'}`
+    : 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED · 原创合成灯塔探险';
+  $('scope').textContent = live
+    ? '本页只连你配置的模型端点；不发送到任何渠道，不碰生产 Host。'
+    : '本页没有真实模型、真实小雪、生产 Host 或消息发送。请只输入合成情节。';
+  $('hint').textContent = value.hint || '';
+  $('identity').textContent = `${value.version} · ${companion ? 'store' : 'fixture'} ${value.fixture} · 阶段 ${value.phase} · ${value.sessions}/7 故事`;
+  $('reopen').textContent = companion
+    ? '在终端用刚才那条命令重开：同样的 --name 会自动接着上次的记录'
+    : `py -3.12 -I -S -B -X utf8 tools/experience_x2.py start --fixture ${value.fixture} --offline`;
+  $('turn').textContent = live ? '记录一轮' : '记录一轮 · 离线回放';
   $('turns').replaceChildren();
   for (const turn of value.turns) {
-    const p = document.createElement('p'); p.textContent = `你：${turn.user}\n回放：${turn.model}`; $('turns').append(p);
+    const p = document.createElement('p'); p.textContent = `你：${turn.user}\n${live ? '她：' : '回放：'}${turn.model}`; $('turns').append(p);
   }
   $('candidate').textContent = value.candidate ? JSON.stringify(value.candidate, null, 2) : '尚无候选';
   $('recalls').replaceChildren();
