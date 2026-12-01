@@ -75,7 +75,7 @@ class ProviderConfigTests(unittest.TestCase):
                                           'agent.memory_provider': sdk}):
             spec.loader.exec_module(module)
             self.assertEqual(Path(sys.modules[module.RecallService.__module__].__file__).resolve(),
-                             self.package / 'recall_service.py')
+                             (self.package / 'recall_service.py').resolve())
         self.module = module
         self.settings = self.package / 'settings.json'
         self.service = StubService()

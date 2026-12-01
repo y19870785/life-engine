@@ -15,8 +15,10 @@
 |---|---|
 | `7ef9ebd` | LE-RESET-01 审计、体验优先路线与能力证据矩阵（#64） |
 | `9fd861d` | X2-A 离线隔离聊天与跨进程回忆闭环（#65）：`tools/experience_x2.py` + Web 入口；CI 四矩阵 SUCCESS |
+| `5e0b0ae` | X2-B 真实模型接入（#68）：单一受控出口、三重硬预算、模型失败不写半轮；CI 四矩阵 SUCCESS |
 | 本提交 | 回忆录 Core 与 Hermes 记忆 provider 加固：写入安全门、Owner 完整有界扫描、游标/追加证明、检索与摘要质量、flush/manage/eval 工具；全量 923 项 OK（skipped=4） |
 | `3fa3bd6` | CI 修复：冻结语料固定为 LF（Windows 检出曾把它转成 CRLF，导致 `CORPUS_HASH_MISMATCH`） |
+| 本次合并 | CI 修复：Windows 8.3 短路径（`RUNNER~1`）下测试比较改为两侧 `resolve()`，断言语义不变 |
 
 接手规划见 [LEAD-PLAN-2026-12-02](planning/LEAD-PLAN-2026-12-02.md)。
 
@@ -27,9 +29,11 @@
 | X2-A 离线 L1 | `MERGED / USER_TRIAL_PENDING`。试用卡：[X2-A](trials/X2-A.md) |
 | 回忆录 Core | `MERGED`：写入安全门、完整有界扫描（超预算 `QUERY_INCOMPLETE`）、游标与追加证明；923 项测试覆盖 |
 | Hermes 记忆 provider | 代码已在本仓库（`integrations/hermes_memory/`）；安装与真实模型体验仍未在 main 上验收 |
+| X2-B 真实模型 | `MERGED`：单一受控模型出口，只有已接受回忆进入提示；模型失败不写半轮。试用卡：[X2-B](trials/X2-B.md) |
 | 回想链 | 扮演 → 候选 → 显式接受 → 新进程召回；来源 `roleplay_recall`，现实性 `fictional_shared_experience` |
 | 检索 | 词面命中（CJK n-gram）；同义改写仍是 `GAP`，不宣称语义能力 |
-| 真实模型 | **未接入体验**（X2-A 为固定离线回放）；下一阶段 X2-B 处理 |
+| 真实模型 | 已接入 X2 体验闭环（端点/模型/凭据引用全部来自固定配置，出网只在单次请求窗口内）|
+| 预算 | 请求数 / 输入 / 输出 token 三重硬上限，账本在 fixture 之外持久化；输入按 UTF-8 字节下界保守记账，**不宣称费用已封顶** |
 | 真实 Host / 渠道 / 发送 | `NOT_EXECUTED`；`REAL_SEND = NO` |
 | W1 角色卡 Host 路线 | 历史 `T1_FAILED / HOST_DEPENDENCY_GAP`，本轮未重测 |
 | Hermes memory provider | 本机有实现与历史模型观察；**不在 main**，本轮不证明当前安装版本 |
