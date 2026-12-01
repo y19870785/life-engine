@@ -216,10 +216,11 @@ def initialize(root):
 
 
 class Controller:
-    def __init__(self, identifier=None, *, fault=None, model=None):
+    def __init__(self, identifier=None, *, fault=None, model=None, character=None):
         self.mutex = threading.RLock()
         self.fault = fault or (lambda stage: None)
         self.model = model
+        self.character = character or CHARACTER
         self.mode = 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED' if model is None else 'MODEL_CONNECTED'
         self.stack = contextlib.ExitStack()
         self.identifier = identifier or os.urandom(16).hex()
@@ -461,7 +462,7 @@ class Controller:
         if self.model is None:
             return REPLAY
         try:
-            messages = x2_model.build_messages(CHARACTER, BOUNDARY, self._recall_block(user_text),
+            messages = x2_model.build_messages(self.character, BOUNDARY, self._recall_block(user_text),
                                                self._recent_turns(session), user_text)
             return self.model.reply(messages)
         except x2_model.ModelError as exc:

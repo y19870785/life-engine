@@ -27,6 +27,25 @@ DEFAULT_HOME = Path.home() / '.life-engine-x2'
 DEFAULT_CONFIG = DEFAULT_HOME / 'model.json'
 
 
+def load_character(path):
+    """可选的自备角色：只接受 name/prompt，边界文本仍由代码固定，不可被覆盖。"""
+    target = Path(path)
+    if not target.is_file() or target.stat().st_size > 16384:
+        raise X2Error('CHARACTER_FILE_INVALID', 'character')
+    try:
+        data = json.loads(target.read_text(encoding='utf-8'))
+    except ValueError:
+        raise X2Error('CHARACTER_FILE_INVALID', 'character') from None
+    if not isinstance(data, dict) or set(data) - {'name', 'prompt'}:
+        raise X2Error('CHARACTER_FILE_INVALID', 'character')
+    name, prompt = data.get('name', ''), data.get('prompt', '')
+    if type(name) is not str or not name.strip() or len(name) > 60:
+        raise X2Error('CHARACTER_FILE_INVALID', 'name')
+    if type(prompt) is not str or not prompt.strip() or len(prompt) > 6000:
+        raise X2Error('CHARACTER_FILE_INVALID', 'prompt')
+    return '你是「' + name.strip() + '」。' + prompt.strip()
+
+
 def network_guard(event, args):
     """离线拒绝一切出网；模型模式只放行 x2_model 的请求窗口。"""
     if event in ('socket.connect', 'socket.getaddrinfo', 'socket.gethostbyaddr', 'socket.gethostbyname'):
@@ -65,6 +84,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=False)
     mode.add_argument('--offline', action='store_true')
     mode.add_argument('--model', metavar='CONFIG', help='模型配置 JSON 路径（默认 ~/.life-engine-x2/model.json）')
+    parser.add_argument('--character', metavar='FILE', help='可选角色 JSON：{"name": "...", "prompt": "..."}')
     args = parser.parse_args(argv)
     if args.command == 'template':
         print(json.dumps(template(), ensure_ascii=False, indent=2), flush=True)
@@ -88,7 +108,8 @@ def main(argv=None):
             config = x2_model.ModelConfig.load(config_path)
             ledger = x2_model.Ledger(DEFAULT_HOME / 'ledger' / (config.authorization_id + '.json'), config)
             model = x2_model.ModelClient(config, ledger)
-        controller = Controller(args.fixture, model=model)
+        controller = Controller(args.fixture, model=model,
+                                character=load_character(args.character) if args.character else None)
         server = make_server(controller)
         # 口令仅这次终端启动输出；不写文件/access log/诊断导出。
         print(json.dumps(dict(version=VERSION, fixture=controller.identifier,
