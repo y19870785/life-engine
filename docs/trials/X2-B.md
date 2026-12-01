@@ -107,7 +107,30 @@ py -3.12 -I -S -B -X utf8 tools\x2_trial.py --name 墨墨
   路径围栏）。它证明"记忆连续"，**不证明**"同代码复现"。
 - 仍然是单用户、单进程、无渠道；不做后台调度，不联网（除模型请求窗口）。
 
-## 7. 本片**不能**证明什么
+## 7. 用你自己的角色卡
+
+`--character` 接受两种文件：
+
+1. **简易 JSON**：`{"name": "...", "prompt": "...", "entries": [{"keys": [...], "content": "..."}]}`
+2. **Life Engine 角色卡计划**（`format` 以 `life-engine-` 开头）。已装好的卡计划就在
+   对应 Profile 里，例如：
+
+   ```powershell
+   py -3.12 -I -S -B -X utf8 tools\x2_trial.py --name 墨墨 `
+     --character "$env:USERPROFILE\.hermes\profiles\momo\plugins\life-engine-character-card\card.json"
+   ```
+
+规则（都是硬上限，超出按此裁剪）：
+
+- 人设正文：优先 `description` / `personality` / `scenario`；它们为空时回退到
+  **常驻世界书条目**，再回退到**开场白**作为语感样本
+- 世界书：按"用户这句话里出现的键"选择；常驻条目最多 2 条；合计最多 4 条、
+  单条 1200 字节、整块 12000 字节；超出截断并标注"已截断"
+- **卡片不能改写扮演边界**：`system_prompt`、`post_history_instructions` 一律不进入提示，
+  边界文本由代码固定并在角色设定之后追加
+- 卡的脚本与变量（`<UpdateVariable>` 之类）不执行，只当普通文本处理
+
+## 8. 本片**不能**证明什么
 
 - 不能证明回复"有活人感"。这只证明**回忆进入了提示并影响了生成**；自然度必须由你人工判断。
 - 不能证明计费准确。输入 token 无法离线精确计数，账本按 UTF-8 字节下界保守记账，

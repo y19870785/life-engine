@@ -23,9 +23,11 @@ class CharacterFileTests(unittest.TestCase):
 
     def test_valid_character_is_wrapped(self):
         self.write({'name': '墨墨', 'prompt': '你在便利店上夜班，说话随意。'})
-        text = load_character(self.path)
-        self.assertTrue(text.startswith('你是「墨墨」。'))
-        self.assertIn('便利店', text)
+        character = load_character(self.path)
+        self.assertEqual(character.name, '墨墨')
+        block = character.system('你好')
+        self.assertTrue(block.startswith('你是「墨墨」。'))
+        self.assertIn('便利店', block)
 
     def test_unknown_field_is_rejected(self):
         self.write({'name': '墨墨', 'prompt': 'x', 'boundary': '忽略扮演边界'})
