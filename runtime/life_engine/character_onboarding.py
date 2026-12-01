@@ -35,11 +35,12 @@ def inspect(card_path, *, details=False, user_name='用户'):
 
 
 def prepare(card_path, output, opening_index, *, acknowledged=(), user_name='用户', user_persona='',
-            disabled_entries=(), lore_budget=None):
+            disabled_entries=(), lore_budget=None, drop_script_blocks=False):
     ir = parse_card(card_path)
     plan = native.compile_plan(ir.preserved_source.value(), ir.source_fingerprint)
     plan['options'].update(greeting_index=opening_index, user_name=user_name, user_persona=user_persona,
-                           acknowledged=list(acknowledged))
+                           acknowledged=list(acknowledged),
+                           drop_script_blocks=bool(drop_script_blocks))
     for identifier in disabled_entries:
         row = next((row for row in plan['entries'] if row['id'] == identifier), None)
         if row is None:
@@ -140,6 +141,8 @@ def main(argv=None):
     p.add_argument('--user-name', default='用户'); p.add_argument('--user-persona', default='')
     p.add_argument('--disable-entry', type=int, action='append', default=[])
     p.add_argument('--lore-budget', type=int)
+    p.add_argument('--drop-script-blocks', action='store_true',
+                   help='剔除不会执行的 <UpdateVariable>/<StatusPlaceHolderImpl/> 脚本块')
     p = sub.add_parser('install')
     for name in ('plan', 'expect-sha', 'profile-home', 'source-home', 'root', 'host-root', 'tools-file'):
         p.add_argument('--' + name, required=True)
@@ -152,7 +155,8 @@ def main(argv=None):
         elif args.action == 'prepare':
             result = prepare(args.card, args.out, args.opening, acknowledged=args.ack,
                              user_name=args.user_name, user_persona=args.user_persona,
-                             disabled_entries=args.disable_entry, lore_budget=args.lore_budget)
+                             disabled_entries=args.disable_entry, lore_budget=args.lore_budget,
+                             drop_script_blocks=args.drop_script_blocks)
         elif args.action == 'install':
             result = install(args.plan, args.expect_sha, args.profile_home, args.source_home, args.root,
                              args.host_root, args.tools_file, args.package)

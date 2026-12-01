@@ -58,6 +58,17 @@ def text_issues(value):
     return issues
 
 
+# 不会执行、只会在聊天里当正文出现的酒馆助手脚本块。
+_INERT_SCRIPT_BLOCKS = re.compile(
+    r'<UpdateVariable>.*?</UpdateVariable>|<StatusPlaceHolderImpl\s*/?>', re.S | re.I)
+
+
+def strip_script_blocks(value):
+    """去掉不会执行的脚本块，保留叙事、地图与选项等可读结构。"""
+    stripped = _INERT_SCRIPT_BLOCKS.sub('', value)
+    return re.sub(r'\n{3,}', '\n\n', stripped).strip()
+
+
 def compile_plan(raw, fingerprint):
     card = raw.get('data', raw) if raw.get('spec') else raw
     character = {k: text(card.get(k, '')) for k in FIELDS}
@@ -66,7 +77,9 @@ def compile_plan(raw, fingerprint):
     options = {'char_name': '', 'user_name': '用户', 'user_persona': '', 'role_focus': '', 'greeting_index': 0,
                'scan_depth': integer(book.get('scan_depth'), 2, 0, 100),
                'lore_budget': integer(book.get('token_budget'), 4096, 0, 65536),
-               'include_names': True, 'allowed_tools': [], 'acknowledged': []}
+               'include_names': True, 'allowed_tools': [], 'acknowledged': [],
+               # 默认保留原卡字面内容；显式开启后才剔除不会执行的脚本块。
+               'drop_script_blocks': False}
     issues = []
     def issue(path, code):
         issues.append({'id': path + ':' + code, 'path': path, 'code': code})
@@ -131,16 +144,20 @@ def compile_plan(raw, fingerprint):
                 row_issues.append('SETTING_NOT_IMPLEMENTED:' + key)
         if source.get('priority') is not None:
             row_issues.append('PRIORITY_NOT_IMPLEMENTED')
-        row = {'id': index, 'enabled': source.get('enabled', True) is not False and not source.get('disable', False),
+        enabled = source.get('enabled', True) is not False and not source.get('disable', False)
+        row = {'id': index, 'enabled': enabled,
                'content': content, 'keys': keys, 'secondary_keys': secondary,
                'constant': bool(source.get('constant', False)), 'selective': bool(source.get('selective', False)),
-               'logic': integer(get('selectiveLogic'), 0, 0, 3),
+               # 停用条目不参与游戏，也不该因它残留的历史设置让整张卡导入失败。
+               'logic': integer(get('selectiveLogic'), 0, 0, 3) if enabled else 0,
                'case_sensitive': bool(get('case_sensitive', get('caseSensitive', False))),
                'whole_words': bool(get('match_whole_words', get('matchWholeWords', False))),
-               'scan_depth': integer(get('scan_depth', get('scanDepth')), options['scan_depth'], 0, 100),
-               'order': integer(source.get('insertion_order', source.get('order')), 100, -100000, 100000),
+               'scan_depth': (integer(get('scan_depth', get('scanDepth')), options['scan_depth'], 0, 100)
+                              if enabled else options['scan_depth']),
+               'order': (integer(source.get('insertion_order', source.get('order')), 100, -100000, 100000)
+                         if enabled else 100),
                'position': supported_position or 'unsupported',
-               'depth': integer(get('depth'), 4, 0, 100),
+               'depth': integer(get('depth'), 4, 0, 100) if enabled else 4,
                'role': {0: 'system', 1: 'user', 2: 'assistant', 'system': 'system',
                         'user': 'user', 'assistant': 'assistant'}.get(get('role', 0), 'unsupported'),
                'issues': sorted(set(row_issues))}
@@ -183,17 +200,27 @@ def validate(plan):
             raise ValueError('OPTION_TEXT_TOO_LARGE')
     if type(opts['include_names']) is not bool:
         raise ValueError('INVALID_INCLUDE_NAMES')
+    if type(opts.get('drop_script_blocks', False)) is not bool:
+        raise ValueError('INVALID_DROP_SCRIPT_BLOCKS')
     integer(opts['lore_budget'], 4096, 0, 262144)
     integer(opts['greeting_index'], 0, 0, len(char['alternate_greetings']))
     missing = {i['id'] for i in plan['issues']} - set(opts['acknowledged'])
     if missing:
         raise ValueError('COMPATIBILITY_REVIEW_REQUIRED: ' + ','.join(sorted(missing)))
+    # 条目级"不会执行"的降级可以按 issue 码显式接受（例如
+    # --ack entry-issue:SCRIPT_OR_TEMPLATE_NOT_EXECUTED）。未接受的码仍然硬拒，
+    # 所以这是知情同意而不是放开校验。
+    entry_acks = {item.split(':', 1)[1] for item in opts['acknowledged']
+                  if isinstance(item, str) and item.startswith('entry-issue:')}
     ids = set()
     for row in plan['entries']:
         if type(row['id']) is not int or row['id'] in ids or type(row['enabled']) is not bool:
             raise ValueError('INVALID_ENTRY')
         ids.add(row['id'])
-        if row['enabled'] and (row['issues'] or row['position'] not in ('before', 'after', 'depth')):
+        codes = {issue.split(':', 1)[0] for issue in row['issues']}
+        if row['position'] not in ('before', 'after', 'depth'):
+            codes.add('POSITION_NOT_IMPLEMENTED')
+        if row['enabled'] and (codes - entry_acks):
             raise ValueError('UNSUPPORTED_ENTRY: ' + str(row['id']))
         for name in ('keys', 'secondary_keys'):
             if not isinstance(row[name], list) or len(row[name]) > 64 or any(not isinstance(k, str) or len(k) > 256 for k in row[name]):
@@ -205,7 +232,8 @@ def validate(plan):
         for key in ('constant', 'selective', 'case_sensitive', 'whole_words'):
             if type(row[key]) is not bool:
                 raise ValueError('INVALID_ENTRY_FLAG')
-        if row['role'] not in ('system', 'user', 'assistant') and row['enabled']:
+        if (row['role'] not in ('system', 'user', 'assistant') and row['enabled']
+                and 'ROLE_NOT_IMPLEMENTED' not in entry_acks):
             raise ValueError('UNSUPPORTED_ROLE')
         text(row['content'])
     return plan
@@ -214,7 +242,10 @@ def validate(plan):
 def opening(plan):
     char, opts = plan['character'], plan['options']
     values = [char['first_mes'], *char['alternate_greetings']]
-    return expand(values[opts['greeting_index']], char, opts)
+    value = expand(values[opts['greeting_index']], char, opts)
+    if opts.get('drop_script_blocks'):
+        value = strip_script_blocks(value)
+    return value
 
 
 def example_messages(value, char, opts):

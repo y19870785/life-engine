@@ -9,7 +9,9 @@ import re
 
 FORMAT = 'life-engine-hermes-card-v1'
 PLUGIN = 'life-engine-character-card'
-MAX_BYTES = 1024 * 1024
+# 计划里含 review_only.original（原卡全文）与世界书全文，大卡会自然超过 1 MiB；
+# 上限仍然存在，只是给真实卡片留出空间。
+MAX_BYTES = 8 * 1024 * 1024
 MAX_CONTEXT = 16000
 
 
