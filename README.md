@@ -3,6 +3,8 @@
 > **当前状态看这里**：[STATUS.md](docs/STATUS.md)（单一状态源）。
 > 角色扮演结束后 Soul 仍记得那段经历、并明确知道那是扮演：见
 > [角色扮演回忆录](docs/ROLEPLAY-RECALL.md)（含可亲手执行的试用卡）。
+> **第一个可亲手体验的闭环**：[X2-A 离线回忆](docs/trials/X2-A.md)（固定回放）；
+> 接入真实模型的 [X2-B](docs/trials/X2-B.md) 在本分支，见 STATUS。
 
 角色卡接入 Hermes 的实验工具：见[角色卡预览、导入、验证与回退](docs/HERMES-CHARACTER-CARD-IMPORT.md)。原生 V1 在独立命名 Profile 的 CLI / Chat Completions 请求中运行原卡提示、开场、示例对白和世界书兼容子集；可另行启用 [V2 跨会话连续性试用](docs/HERMES-CHARACTER-CONTINUITY-V2.md)，将可靠保存的用户原话与候选剧情接入独立 World、Memory 和 Story。[统一创建角色故事入口](docs/HERMES-CHARACTER-ONBOARDING.md) 支持故事介绍、开场选择和新 Profile 的能力与连续性安装。脚本、变量与语义记忆整理仍需后续实现。
 
