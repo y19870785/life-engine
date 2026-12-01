@@ -1,0 +1,92 @@
+# X2-B · 真实模型接入试用卡
+
+当前裁定只见 [STATUS](../STATUS.md)。本片把 X2 的固定离线回放换成**一个受控的真实模型出口**，
+其余链路（候选、显式接受、来源、跨进程召回）保持不变。
+
+## 它比 X2-A 多了什么
+
+| 项 | X2-A | X2-B |
+|---|---|---|
+| 角色回复 | 固定回放文本 | 真实模型，按角色设定与已接受回忆生成 |
+| 回忆进提示 | 不涉及 | **只有已接受、可见、来源为扮演的回忆**才进入提示词 |
+| 出网 | 一律拒绝 | 只允许 `x2_model` 在单次请求窗口内出网 |
+| 预算 | 不涉及 | 请求数/输入/输出 token 硬上限，账本在 fixture 之外持久化 |
+| 失败 | — | 模型失败**不写半轮**、不留恢复日志，可直接重试 |
+
+## 1. 准备配置（一次性）
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools/experience_x2.py template
+```
+
+把输出存成 `~/.life-engine-x2/model.json`，改三个字段：
+
+```json
+{
+  "authorization_id": "X2-B-L1-01",
+  "endpoint": "https://api.deepseek.com/v1/chat/completions",
+  "model": "deepseek-chat",
+  "credential_ref": "env:X2_MODEL_API_KEY",
+  "max_requests_total": 60,
+  "max_input_tokens_total": 200000,
+  "max_output_tokens_total": 30000,
+  "max_output_tokens_per_request": 256,
+  "max_body_bytes": 16384,
+  "timeout_seconds": 60,
+  "temperature": 0.8
+}
+```
+
+- `endpoint` 必须 `https://`，不能带用户名/query/fragment
+- `credential_ref` 只支持 `env:变量名`，**不读任何 Hermes 配置或凭据文件**
+- 上限只能写小，不能超过代码里的硬顶（240 请求 / 80 万输入 token / 12 万输出 token）
+
+然后在本会话设置密钥（只进环境变量，不写盘）：
+
+```powershell
+$env:X2_MODEL_API_KEY = "<你的 key>"
+```
+
+## 2. 启动
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools/experience_x2.py start --new --model ~/.life-engine-x2/model.json
+```
+
+终端输出 `X2-B-L1.1`、fixture ID、`http://127.0.0.1:<端口>/#<口令>` 和 `mode=MODEL_CONNECTED`。
+复制**整个地址**到浏览器。
+
+## 3. 观察顺序（第一轮建议 10 分钟）
+
+1. **新建扮演** → 输入合成情节：`我们在蓝灯书店找到地图，约定明天去灯塔。`
+2. **记录一轮** → 角色回复应来自真实模型，且带着你刚说的细节，不是固定回放文本。
+3. **生成候选回忆** → 审阅正文、来源、`fictional_shared_experience`；此时查询"蓝灯书店"应显示 `NO_ACCEPTED_RECALL`。
+4. **明确接受** → **结束扮演** → 停止服务。
+5. 重开（同 fixture，仍带 `--model`）→ 查询"蓝灯书店"：应看到已接受回忆。
+6. **新建扮演** → 说一句自然的话，例如"还记得那家书店吗"：
+   - 若模型自然提起书店，且**没有说成现实里发生的事** —— 这就是本项目的核心目标第一次可用
+   - 若它硬塞细节或编造，记录到反馈里，这是 X2-C 的输入
+
+## 4. 怎么判断"是模型在起作用"
+
+- 回复**不是**那句固定的 `OFFLINE_REPLAY：已记录合成情节……`
+- 每轮回复与上一轮语境相关，且不是模板
+- 页面 `mode` 是 `MODEL_CONNECTED`
+
+## 5. 失败时会看到什么
+
+| 码 | 含义 | 下一步 |
+|---|---|---|
+| `MODEL_CREDENTIAL_MISSING` | 环境变量没设 | 重设 `$env:X2_MODEL_API_KEY` 后重启 |
+| `MODEL_CONFIG_MISSING` / `MODEL_CONFIG_INVALID` | 配置文件缺失或字段不合规 | 用 `template` 重新生成 |
+| `MODEL_BUDGET_EXHAUSTED` | 触到请求或 token 上限 | 账本在 `~/.life-engine-x2/ledger/`，换 `authorization_id` 才能重新计数；不要改大上限绕过 |
+| `MODEL_FAILED` | 网络/HTTP/响应不可用 | 本轮**没有写入**，直接再发一次即可 |
+| `NETWORK_DENIED` | 离线模式或窗口外的连接 | 检查是否漏了 `--model` |
+
+## 6. 本片**不能**证明什么
+
+- 不能证明回复"有活人感"。这只证明**回忆进入了提示并影响了生成**；自然度必须由你人工判断。
+- 不能证明计费准确。输入 token 无法离线精确计数，账本按 UTF-8 字节下界保守记账，
+  **不宣称费用已封顶**；真实账单以 provider 为准。
+- 不涉及真实 Host、渠道、发送、Schema 或迁移；`REAL_SEND = NO` 不变。
+- 不使用你的真实 Soul 数据；fixture 全部是合成或你本人在本片输入的内容。
