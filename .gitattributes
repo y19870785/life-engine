@@ -1,0 +1,6 @@
+# 冻结语料必须逐字节稳定：禁止任何行尾转换，否则 Windows 检出会变成 CRLF，
+# roleplay_recall_eval 的 CORPUS_SHA256 校验会失败（CORPUS_HASH_MISMATCH）。
+tests/fixtures/** -text
+
+# 其余文本文件统一按 LF 检出，避免不同平台产生不同的字节内容。
+* text=auto eol=lf
