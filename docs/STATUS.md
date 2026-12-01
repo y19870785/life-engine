@@ -31,7 +31,9 @@
 | Hermes 记忆 provider | 代码已在本仓库（`integrations/hermes_memory/`）；安装与真实模型体验仍未在 main 上验收 |
 | X2-B 真实模型 | `MERGED`：单一受控模型出口，只有已接受回忆进入提示；模型失败不写半轮。试用卡：[X2-B](trials/X2-B.md) |
 | 连续使用（归档存储） | `MERGED`：`--name` 同名即同一段关系，重开 `resumed: true`；工具演进不作废记忆，runtime 变更仍需显式升级 |
-| 自备角色卡 | 本分支：`--character` 接受简易 JSON 或已安装的角色卡计划；按词面选世界书、有字节上限；卡的 `system_prompt`/`post_history_instructions` 不进入提示 |
+| 自备角色卡 | `MERGED`：`--character` 接受简易 JSON 或已安装的角色卡计划；按词面选世界书、有字节上限；卡的 `system_prompt`/`post_history_instructions` 不进入提示 |
+| 页面提示 | `MERGED`：每个阶段显示下一步与"不点会怎样"；标题/说明按真实模式显示 |
+| 她自己的世界 | 本分支：由日期与角色名派生的稳定日程（时段/地点/活动），页面显示且进入模型提示；同一天同一时段稳定 |
 | 回想链 | 扮演 → 候选 → 显式接受 → 新进程召回；来源 `roleplay_recall`，现实性 `fictional_shared_experience` |
 | 检索 | 词面命中（CJK n-gram）；同义改写仍是 `GAP`，不宣称语义能力 |
 | 真实模型 | 已接入 X2 体验闭环（端点/模型/凭据引用全部来自固定配置，出网只在单次请求窗口内）|

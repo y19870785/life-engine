@@ -30,6 +30,7 @@ function render(value) {
     ? '本页只连你配置的模型端点；不发送到任何渠道，不碰生产 Host。'
     : '本页没有真实模型、真实小雪、生产 Host 或消息发送。请只输入合成情节。';
   $('hint').textContent = value.hint || '';
+  $('world').textContent = value.world ? `眼下：${value.world.date} ${value.world.slot} · 在${value.world.place}，${value.world.activity}` : '';
   $('identity').textContent = `${value.version} · ${companion ? 'store' : 'fixture'} ${value.fixture} · 阶段 ${value.phase} · ${value.sessions}/7 故事`;
   $('reopen').textContent = companion
     ? '在终端用刚才那条命令重开：同样的 --name 会自动接着上次的记录'

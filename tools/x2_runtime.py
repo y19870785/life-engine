@@ -26,6 +26,7 @@ from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
 from x2_selection import _select_highlights, select_recall, validate_query
 import x2_model
+import x2_world
 
 PACKAGE = Path(__file__).resolve().parents[1]
 VERSION = 'X2-B-L1.1'
@@ -244,7 +245,8 @@ def initialize(root):
 
 
 class Controller:
-    def __init__(self, identifier=None, *, fault=None, model=None, character=None, portable=False):
+    def __init__(self, identifier=None, *, fault=None, model=None, character=None, portable=False,
+                 clock=None):
         self.mutex = threading.RLock()
         self.fault = fault or (lambda stage: None)
         self.model = model
@@ -252,7 +254,9 @@ class Controller:
         if isinstance(self.character, str):
             self.character = _TextCharacter(self.character, CHARACTER_NAME)
         self.mode = 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED' if model is None else 'MODEL_CONNECTED'
+        self.world_seed = getattr(self.character, 'name', '') or CHARACTER_NAME
         self.portable = portable
+        self.clock = clock or (lambda: datetime.now())
         self.storage = 'COMPANION' if portable else 'FIXTURE'
         self.stack = contextlib.ExitStack()
         self.identifier = identifier or os.urandom(16).hex()
@@ -496,9 +500,14 @@ class Controller:
                  'model': self.memory.get_memory(owner, DomainId.parse(t['model']), history=True).content}
                 for t in session['turns']]
 
+    def world_state(self):
+        """她自己的一天：同一天同一时段稳定，不随每句话跳变。"""
+        return x2_world.state(self.world_seed, self.clock())
+
     def _character_block(self, user_text):
         render = getattr(self.character, 'system', None)
-        return render(user_text) if callable(render) else str(self.character)
+        base = render(user_text) if callable(render) else str(self.character)
+        return base + '\n\n【眼下】' + x2_world.describe(self.world_state())
 
     def _model_reply(self, session, user_text):
         if self.model is None:
@@ -702,6 +711,7 @@ class Controller:
             return dict(version=VERSION, fixture=self.identifier, mode=self.mode,
                         storage=self.storage, resumed=self.resumed,
                         character_name=getattr(self.character, 'name', ''),
+                        world=self.world_state(),
                         next_step=step, hint=hint,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
