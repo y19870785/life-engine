@@ -19,6 +19,7 @@ from life_engine.domain import (DomainId, IdKind, Principal, Soul, DefinitionRef
     RealityStatus, CanonStatus, WorldScope, World, WorldKind, WorldStatus, WorldTimeline)
 from life_engine.memory import (OwnerMemoryContext, SessionMemoryContext, MemoryAudience,
     AudienceKind, MemoryKind, IdempotencyIdentity, MemoryCollectionRevision, MemoryLifecycle)
+from life_engine.memory_repository import MemoryRuntimeError
 from life_engine.memory_runtime import MemoryRuntime
 from life_engine.memory_sqlite_repository import SQLiteMemoryRepository
 from life_engine.world_repository import WorldSnapshot
@@ -702,6 +703,31 @@ class Controller:
         if phase == 'ended':
             return ('READY_TO_NEW', '这段已收尾。可以「新建扮演」接着来，或直接查询之前的回忆。')
         return ('UNKNOWN_PHASE', '阶段未知，请停止并重开。')
+
+    def forget(self, memory_id):
+        """撤回一条已接受回忆：数据保留，但不再被召回（可审计的隐藏，不是销毁）。"""
+        with self.mutex:
+            self.check_integrity()
+            if self.state['pending']:
+                raise X2Error('RECOVERY_REQUIRED', 'forget')
+            try:
+                target = DomainId.parse(memory_id)
+            except Exception:
+                raise X2Error('MEMORY_ID_INVALID', 'forget') from None
+            owner = self.soul_owner
+            try:
+                record = self.memory.get_memory(owner, target, history=True)
+            except MemoryRuntimeError:
+                # 不在 Soul 作用域里的记录（例如某一轮的原话）不是可撤回的回忆。
+                raise X2Error('NOT_A_RECALL', 'forget') from None
+            if not recall.is_recall(record):
+                raise X2Error('NOT_A_RECALL', 'forget')
+            if record.lifecycle is MemoryLifecycle.HIDDEN:
+                return self.view()  # 已撤回：重复操作不报错，也不复活
+            self.memory.hide_memory(owner, target, self.memory.collection_revision(owner),
+                                    IdempotencyIdentity('x2-forget', str(target)))
+            self.save()
+            return self.view()
 
     def view(self, query=''):
         with self.mutex:

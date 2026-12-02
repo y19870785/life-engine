@@ -44,6 +44,14 @@ function render(value) {
   $('recalls').replaceChildren();
   for (const recall of value.recalls) {
     const pre = document.createElement('pre'); pre.textContent = JSON.stringify(recall, null, 2); $('recalls').append(pre);
+    const drop = document.createElement('button');
+    drop.textContent = '不想记得这条';
+    drop.addEventListener('click', async () => {
+      if (!confirm('这条回忆将不再被召回（数据保留，可审计）。继续？')) return;
+      try { render(await call('/api/forget', {id: recall.id})); message('已撤回这条回忆的可见性。'); }
+      catch (error) { message(error.message); }
+    });
+    $('recalls').append(drop);
   }
   $('turn').disabled = value.phase !== 'roleplay';
   $('finish').disabled = !['roleplay', 'interrupted'].includes(value.phase) || !value.turns.length;

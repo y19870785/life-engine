@@ -127,6 +127,10 @@ def make_server(controller):
                     self.reply(200, dict(ok=True, code='STOPPING'))
                     threading.Thread(target=server.shutdown, daemon=True).start()
                     return
+                if self.path == '/api/forget':
+                    if set(value) != {'id'}:
+                        raise X2Error('FIELDS_INVALID', 'http')
+                    return self.reply(200, controller.forget(value['id']))
                 routes = {('/api/' + k): k for k in ('new', 'turn', 'finish', 'accept', 'end', 'feedback')}
                 if self.path not in routes:
                     return self.reply(404, dict(ok=False, code='ROUTE_UNKNOWN', stage='http'))
