@@ -77,6 +77,11 @@ def _claims(text):
     return claims
 
 
+def sentences(text):
+    """把一段回复按句子拆开（保留标点），供页面让用户勾选角色原句。"""
+    return [part.strip() for part in CLAIM_SPLIT.split((text or '').strip()) if part.strip()]
+
+
 def select_claims(records, limit=MAX_HIGHLIGHTS):
     """只从用户回执里取陈述句，按出现顺序去重后取前 limit 条。"""
     from life_engine.domain import SourceType
