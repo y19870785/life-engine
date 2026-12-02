@@ -24,7 +24,7 @@ from life_engine.memory_sqlite_repository import SQLiteMemoryRepository
 from life_engine.world_repository import WorldSnapshot
 from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
-from x2_selection import _select_highlights, select_recall, validate_query
+from x2_selection import _select_highlights, select_recall, select_recall_ex, validate_query
 import x2_model
 import x2_world
 
@@ -486,13 +486,23 @@ class Controller:
             raise X2Error('RECOVERY_REQUIRED', 'recovery')
         return record
 
-    def _recall_block(self, user_text):
-        """只给已接受、可见、来源为扮演的回忆；没有就是空，不塞占位。"""
+    def _recall_selection(self, user_text):
+        """已接受、可见、来源为扮演的回忆；返回 (records, mode, visible)。"""
         visible = [r for r in self.memory.query(self.soul_session, limit=100).records if recall.is_recall(r)]
         if not visible:
-            return ''
-        selected = select_recall(visible, validate_query(user_text, 6, 6), 6)
-        return '\n'.join('- ' + ' '.join(r.content.split())[:240] for r in selected)
+            return [], 'NONE', visible
+        selected, mode = select_recall_ex(visible, validate_query(user_text, 6, 6), 6)
+        return selected, mode, visible
+
+    def _recall_block(self, user_text):
+        """换说法没命中时，明确标注"只是最近的事"，不假装命中。"""
+        selected, mode, _ = self._recall_selection(user_text)
+        if not selected:
+            return '', mode
+        body = '\n'.join('- ' + ' '.join(r.content.split())[:240] for r in selected)
+        if mode == 'FALLBACK':
+            body = '（以下只是最近发生过的事，未必与这句话相关）\n' + body
+        return body, mode
 
     def _recent_turns(self, session):
         owner = OwnerMemoryContext(self.actor, scope(session['scope']))
@@ -513,8 +523,9 @@ class Controller:
         if self.model is None:
             return REPLAY
         try:
+            recall_block, _mode = self._recall_block(user_text)
             messages = x2_model.build_messages(self._character_block(user_text), BOUNDARY,
-                                               self._recall_block(user_text),
+                                               recall_block,
                                                self._recent_turns(session), user_text)
             return self.model.reply(messages)
         except x2_model.ModelError as exc:
@@ -697,7 +708,7 @@ class Controller:
             self.check_integrity()
             normalized = validate_query(query, 6, 6)
             visible = [r for r in self.memory.query(self.soul_session, limit=100).records if recall.is_recall(r)]
-            selected = select_recall(visible, normalized, 6)
+            selected, retrieval = select_recall_ex(visible, normalized, 6) if visible else ([], 'NONE')
             s = self.state['sessions'][-1] if self.state['sessions'] else None
             candidate = None
             if s and s['candidate']:
@@ -716,8 +727,11 @@ class Controller:
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
                         recalls=[self.record_view(r) for r in selected],
-                        diagnostic='RECOVERY_REQUIRED' if self.state['pending'] else ('RECALL_MATCH' if selected else
-                            ('NO_LEXICAL_MATCH' if visible else 'NO_ACCEPTED_RECALL')),
+                        retrieval=retrieval,
+                        diagnostic=('RECOVERY_REQUIRED' if self.state['pending'] else
+                                    'RECENT_FALLBACK' if retrieval == 'FALLBACK' else
+                                    'RECALL_MATCH' if selected else
+                                    'NO_LEXICAL_MATCH' if visible else 'NO_ACCEPTED_RECALL'),
                         sessions=len(self.state['sessions']), feedback_count=len(self.state['feedback']))
 
     def export(self):
