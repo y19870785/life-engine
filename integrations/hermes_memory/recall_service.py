@@ -286,7 +286,9 @@ class RecallService:
         from life_engine import roleplay_recall as recall_lib
         from life_engine.domain import SourceType
         user_turns = [r for r in pending if r.provenance.source_type is SourceType.USER_REPORT]
-        highlights = _select_highlights(pending)
+        # 摘录只收用户说过的内容：模型（assistant）输出是候选数据，不能变成
+        # "期间记得的事"。这条与 X2 的写入规则一致，避免角色临场补写进入共同记忆。
+        highlights = _select_highlights(user_turns)
         moments = [r.created_at for r in pending]
         source = recall_lib.RecallSource(
             source_scope=self._rp_owner.scope,

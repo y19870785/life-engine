@@ -37,7 +37,7 @@ class FlushAppendTests(unittest.TestCase):
                 return datetime(year, 10, 22, tzinfo=timezone.utc)
         with patch.object(runtime, 'datetime', FixedDate), patch.object(
                 DomainId, 'new', side_effect=lambda kind: DomainId.parse(identifier) if kind is IdKind.MEMORY else original(kind)):
-            return self.service.remember_turn('assistant', text)
+            return self.service.remember_turn('user', text)
 
     def test_same_created_at_reverse_random_id_keeps_new_turn_and_retry(self):
         self.turn('OLD_HIGH', 'memory:ffffffff-ffff-4fff-bfff-ffffffffffff')

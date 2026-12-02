@@ -256,3 +256,22 @@ W1（角色卡插件）改的是 `llm_request` 中间件，卡在 Hermes bootstr
 启动依赖、隔离和实际请求上限证据为准。历史安装验证不覆盖较新仓库补丁。
 两者职责不同：`life-engine-character-card` 负责角色卡提示，`life_engine` 负责记忆注入；
 具体 Host 上的同时加载仍需独立验证。
+
+## 2026-12-03：摘要只收用户陈述（与 X2 对齐）
+
+旧版把 assistant（角色）回复的片段也选进「期间记得的事」。实测真实归档的 5 条已接受回忆里，
+4 条含模型原话——角色临场补写的细节因此有机会变成下一段的"共同记忆"。
+
+现在 flush 的摘录**只从 user 轮次里选**：assistant 的动作、出图结果、台词都不进入回忆正文。
+理由与 X2 一致：模型输出是候选数据，不是权威事实。
+
+- 评测语料同步升为 	ests/fixtures/roleplay_recall_eval/v2.json（v1 保留作历史），
+  其 summary.desired_fragments 第三项由 assistant 改到用户侧。
+- 真实安装：provider_version = 0a16adbe，已装进 momo 与 dongxue 两个 profile；
+  旧插件目录备份为 life_engine.bak-20261203，旧回忆**未改写**（保留原样，可随时撤回）。
+
+**怎么验**：在 Hermes 里聊一轮后结束会话，检查 ~/.life-engine-hermes/install/.../life.db
+里新回忆正文的「期间记得的事」——每条都应能在本轮 user 消息里找到。
+
+**不能证明**：不会降低摘要的信息量损失（只收用户侧会少记角色的动作结果）；
+真实 Host 的自然体验仍需人工观察。

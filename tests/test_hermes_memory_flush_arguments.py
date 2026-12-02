@@ -152,7 +152,7 @@ class FlushArgumentProcessTests(unittest.TestCase):
         # CLI 重开已有 store 后，按既有恢复契约重开父进程服务，不复用旧句柄。
         self.service = RecallService(ROOT / 'runtime', self.store, self.profile, '合成角色')
         self.assertEqual(self.service.recall(), [])
-        self.service.remember_turn('assistant', '第二批相对路径虚构经历')
+        self.service.remember_turn('user', '第二批相对路径虚构经历')
         result = self.process(['--root', self.store.name, '--profile-home', self.profile.name, '--accept'])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)['requested_canon_status'], 'accepted')

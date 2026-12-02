@@ -145,7 +145,7 @@ class SummaryFlushTests(unittest.TestCase):
         self.service.flush_recall()
         recall = self.service.recall()[0]
         highlights = [line[2:] for line in recall.content.splitlines() if line.startswith('- ')]
-        self.assertEqual(highlights, [f'批次原文{i:03d}' for i in [0, 4, 9, 13, 18, 19]])
+        self.assertEqual(highlights, [f'批次原文{i:03d}' for i in [0, 2, 4, 8, 12, 18]])
         self.assertIn('交互轮次：10', recall.content)
         self.assertEqual(recall.provenance.created_at, max(record.created_at for record in records))
         self.assertEqual(json.loads((self.service.root / 'flush.json').read_text())['characters'][self.service.character_key]['flushed'], 20)

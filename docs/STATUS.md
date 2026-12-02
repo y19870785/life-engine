@@ -47,7 +47,7 @@
 | 预算 | 请求数 / 输入 / 输出 token 三重硬上限，账本在 fixture 之外持久化；输入按 UTF-8 字节下界保守记账，**不宣称费用已封顶** |
 | 真实 Host / 渠道 / 发送 | `NOT_EXECUTED`；`REAL_SEND = NO` |
 | W1 角色卡 Host 路线 | 历史 `T1_FAILED / HOST_DEPENDENCY_GAP`，本轮未重测 |
-| Hermes memory provider | 代码已在 main（`integrations/hermes_memory/`）；本机安装版本与真实模型体验仍未验收 |
+| Hermes memory provider | 两个 profile 已升级到 `0a16adbe`（2026-12-03）：摘录只收用户陈述（与 X2 对齐）；旧插件备份为 `life_engine.bak-20261203`，旧回忆保留未改写。真实自然体验仍未验收 |
 | 正式 Soul Continuity | M1/M1.x 门禁不变；X2 不冒充 continuation proof |
 | 固定常量 | `DATA_SCHEMA = 8`、`SP-005A-living-runtime-v1`、`SP-004K-prompt-v1`，全部不改 |
 
