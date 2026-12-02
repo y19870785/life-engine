@@ -1,5 +1,7 @@
 # v0.3 已知问题与历史记录
 
+> **当前状态以 [STATUS.md](STATUS.md) 为准。** 本文中的 `ACTIVE_MAINLINE` / `ACTIVE_STAGE` 是历史记录（2026-10 门禁快照），不代表当前主线。
+
 ## CURRENT — 角色代码与真实 Host 证据边界
 
 当前能力与历史来源见 [W0/W1 角色基线](planning/W0-W1-CHARACTER-BASELINE.md)。角色试用代码的最新合并状态见 [#56](https://github.com/y19870785/life-engine/pull/56)、[#57](https://github.com/y19870785/life-engine/pull/57)、[#58](https://github.com/y19870785/life-engine/pull/58)、[#59](https://github.com/y19870785/life-engine/pull/59) 与 [main](https://github.com/y19870785/life-engine/tree/main)。代码审核、CI 和合并不替代真实 Host 验收。以下既有治理边界仍保留，SHA 标识历史实现对象。

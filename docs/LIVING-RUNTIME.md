@@ -1,5 +1,7 @@
 # Living Runtime Core 操作与迁移
 
+> **当前状态以 [STATUS.md](STATUS.md) 为准。** 本文中的 `ACTIVE_MAINLINE` / `ACTIVE_STAGE` 是历史记录（2026-10 门禁快照），不代表当前主线。
+
 > CURRENT GOVERNANCE NOTE：Living Core 已 DONE，Soul Continuity 是当前 `ACTIVE_MAINLINE`；Host Integration 后续已 `DEFERRED / NOT AUTHORIZED`。本页下列 B1 时点的 Base、A3 blocker 与 Host 状态为历史说明，当前状态见 [GOV-SOUL-ROADMAP1](architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)。
 
 SP-005A1 已合并至 canonical main `84493be98d7ed675de6b859cafdb014a900325ca`，exact main push CI 四矩阵通过，Core 实施阶段 DONE。数据版本为 `DATA_SCHEMA = 8`、`SP-005A-living-runtime-v1`；`SP-004K-prompt-v1` 保持不变。规范见 [冻结架构](architecture/SP-005A-LIVING-RUNTIME.md)，验收逐项对应 [48 项自动测试映射](SP-005A1-VALIDATION.md)。

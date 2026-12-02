@@ -1,5 +1,7 @@
 # SP-005A3 v3 — Living Host Binding 验证报告
 
+> **当前状态以 [STATUS.md](STATUS.md) 为准。** 本文中的 `ACTIVE_MAINLINE` / `ACTIVE_STAGE` 是历史记录（2026-10 门禁快照），不代表当前主线。
+
 CURRENT GOVERNANCE NOTE：当前状态见 [GOV-SOUL-ROADMAP1](architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)；Soul Continuity = ACTIVE_MAINLINE，Host Integration = DEFERRED，A2-R1 = DONE，REAL_HOST_SENT / ACKNOWLEDGED NOT ACQUIRED，ACK_VALIDATOR HOST_GAP。下列原状态、技术合同与计数保留为历史。
 
 ## HISTORICAL — 原 canonical state — A3 已合并
