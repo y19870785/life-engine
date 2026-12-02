@@ -25,7 +25,7 @@ from life_engine.memory_sqlite_repository import SQLiteMemoryRepository
 from life_engine.world_repository import WorldSnapshot
 from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
-from x2_selection import select_claims, select_recall, select_recall_ex, sentences, validate_query
+from x2_selection import memory_candidates, select_claims, select_recall, select_recall_ex, validate_query
 import x2_model
 import x2_world
 
@@ -840,7 +840,7 @@ class Controller:
                         next_step=step, hint=hint,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
-                        suggested_claims=(sentences(turns[-1]['model'])[:6] if turns else []),
+                        suggested_claims=(memory_candidates(turns[-1]['model'])[:6] if turns else []),
                         recalls=[self.record_view(r) for r in selected],
                         retrieval=retrieval,
                         diagnostic=('RECOVERY_REQUIRED' if self.state['pending'] else
