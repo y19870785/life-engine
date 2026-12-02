@@ -38,6 +38,7 @@ class RecallSource:
     started_at: datetime | None = None
     ended_at: datetime | None = None
     highlights: tuple[str, ...] = ()
+    confirmed_model_claims: tuple[str, ...] = ()
 
     def __post_init__(self):
         require(self.source_scope, WorldScope)
@@ -54,6 +55,11 @@ class RecallSource:
         if len(self.highlights) > MAX_HIGHLIGHTS:
             raise ValueError('主题片段过多')
         for item in self.highlights:
+            bounded_text(item, MAX_HIGHLIGHT_BYTES)
+        require(self.confirmed_model_claims, tuple)
+        if len(self.confirmed_model_claims) > MAX_HIGHLIGHTS:
+            raise ValueError('已确认的模型原句过多')
+        for item in self.confirmed_model_claims:
             bounded_text(item, MAX_HIGHLIGHT_BYTES)
 
 
@@ -86,6 +92,10 @@ def digest(source, *, max_bytes=MAX_RECALL_BYTES):
     if source.highlights:
         lines.append('期间记得的事：')
         for item in source.highlights:
+            lines.append(f'- {item}')
+    if source.confirmed_model_claims:
+        lines.append('她说过、你确认过的（同为虚构）：')
+        for item in source.confirmed_model_claims:
             lines.append(f'- {item}')
     lines.append(BOUNDARY)
     content = '\n'.join(lines)

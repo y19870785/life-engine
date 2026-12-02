@@ -1,5 +1,7 @@
 # v0.3 验证记录
 
+> **当前状态以 [STATUS.md](STATUS.md) 为准。** 本文中的 `ACTIVE_MAINLINE` / `ACTIVE_STAGE` 是历史记录（2026-10 门禁快照），不代表当前主线。
+
 ## CURRENT CANONICAL STATE — GOV-SOUL-ROADMAP1
 
 A2-R1 canonical implementation commit = `a552a2d0846ff024b930d0d802228b863a6da74f`。[PR #46](https://github.com/y19870785/life-engine/pull/46) Squash Merge 后，[exact main push CI #37297156541](https://github.com/y19870785/life-engine/actions/runs/37297156541) 的有效 attempt 3 为 `push / main / exact SHA / completed / success`，Ubuntu、Windows × Python 3.11、3.12 全部 SUCCESS；`SP-005A4-HLV4-A2-R1 = DONE`。attempt 1、2 均 CANCELLED；attempt 2 后继续执行 attempt 3 构成 `CI_RECOVERY_GOVERNANCE_DEVIATION = YES`，详见[治理记录](architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)。技术证据未失效，但该偏差不抹去。

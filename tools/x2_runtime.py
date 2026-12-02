@@ -25,7 +25,7 @@ from life_engine.memory_sqlite_repository import SQLiteMemoryRepository
 from life_engine.world_repository import WorldSnapshot
 from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
-from x2_selection import select_claims, select_recall, select_recall_ex, validate_query
+from x2_selection import select_claims, select_recall, select_recall_ex, sentences, validate_query
 import x2_model
 import x2_world
 
@@ -63,6 +63,8 @@ REPLAY = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险�
 MAX_SESSIONS = 7
 MAX_COMPANION_SESSIONS = 200
 MAX_COMPLETED_ENTRIES = 4096
+MAX_CLAIM_BYTES = 180
+MAX_CONFIRMED_CLAIMS = 2
 
 
 class X2Error(Exception):
@@ -207,7 +209,8 @@ def validate_control(value):
                 raise ValueError()
             fields = {'new': set(), 'end': set(), 'turn': {'request', 'text'},
                       'finish': {'request'}, 'accept': {'request', 'revision'}}[action]
-            if set(pending['payload']) != fields:
+            extra = {'claims'} if action == 'finish' else set()
+            if not fields <= set(pending['payload']) or set(pending['payload']) - fields - extra:
                 raise ValueError()
         scope(value['soul_scope'])
         DomainId.parse(value['principal'])
@@ -577,6 +580,29 @@ class Controller:
             # 失败发生在写入之前，调用方可以原样重试；不落半轮、不消耗恢复日志。
             raise X2Error('MODEL_FAILED', 'model:' + exc.code) from None
 
+    def _confirmed_claims(self, claims, model_texts):
+        """用户勾选的角色原句：必须逐字来自本会话模型回执，最多两条。
+
+        不做自动抽取——自动抽取会把临场编造的细节又抬成共同记忆；
+        这里只接受用户在页面上亲自勾选、且能在回执里逐字找到的句子。
+        """
+        if claims is None:
+            return []
+        if type(claims) is not list or len(claims) > MAX_CONFIRMED_CLAIMS:
+            raise X2Error('CLAIM_INVALID', 'finish')
+        confirmed = []
+        for claim in claims:
+            if type(claim) is not str:
+                raise X2Error('CLAIM_INVALID', 'finish')
+            text = claim.strip()
+            if not text or len(text.encode('utf-8')) > MAX_CLAIM_BYTES:
+                raise X2Error('CLAIM_INVALID', 'finish')
+            if not any(text in (content or '') for content in model_texts):
+                raise X2Error('CLAIM_NOT_FROM_TURN', 'finish')
+            if text not in confirmed:
+                confirmed.append(text)
+        return confirmed
+
     def execute_pending(self):
         p = self.state['pending']
         session = self.current()
@@ -621,10 +647,17 @@ class Controller:
                     records.append(r)
             # 回忆只收用户说过的陈述句：模型输出是候选数据，不能变成"记得的事"；
             # 提问与试探句也不算发生过的事（逐句判断，不看整条消息的末尾字符）。
+            #
+            # 角色自己说过的话只能以"用户逐条确认过的原句"进入，且必须逐字来自本会话的
+            # 模型回执；不做自动抽取，避免把临场编造的细节又抬成共同记忆。
+            model_texts = [r.content or '' for r in records
+                           if r.provenance.source_type is SourceType.MODEL]
+            confirmed = self._confirmed_claims(data.get('claims'), model_texts)
             source = recall.RecallSource(target, self.character.name or CHARACTER_NAME,
                                          'x2-card:' + (self.character.name or 'default'),
                                          len(session['turns']),
-                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), select_claims(records))
+                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), select_claims(records),
+                tuple(confirmed))
             candidate = recall.record_recall(self.memory, self.soul_owner, source,
                                              identity=IdempotencyIdentity('x2-finish', key))
             self.fault('after_candidate')
@@ -652,7 +685,9 @@ class Controller:
                 raise X2Error('RECOVERY_REQUIRED', 'recovery')
             fields = {'new': set(), 'turn': {'request', 'text'}, 'finish': {'request'},
                       'accept': {'request', 'revision'}, 'end': set(), 'feedback': {'rating', 'reason'}}
-            if action not in fields or set(payload) != fields[action]:
+            extra = {'claims'} if action == 'finish' else set()
+            if (action not in fields or not fields[action] <= set(payload)
+                    or set(payload) - fields[action] - extra):
                 raise X2Error('FIELDS_INVALID', 'http')
             if action == 'new':
                 self.new_roleplay()
@@ -705,6 +740,11 @@ class Controller:
                     except X2Error as error:
                         if str(getattr(error, 'stage', '')).startswith('model'):
                             # 模型失败发生在任何写入之前：清掉 pending，用户可直接重试。
+                            self.state['pending'] = None
+                            self.save()
+                            raise
+                        if str(getattr(error, 'code', '')).startswith('CLAIM_'):
+                            # 勾选校验失败，同样发生在任何写入之前：清掉 pending 让用户改正。
                             self.state['pending'] = None
                             self.save()
                             raise
@@ -800,6 +840,7 @@ class Controller:
                         next_step=step, hint=hint,
                         phase=s['phase'] if s else 'empty', turns=turns, candidate=candidate,
                         revision=self.memory.collection_revision(self.soul_owner).value,
+                        suggested_claims=(sentences(turns[-1]['model'])[:6] if turns else []),
                         recalls=[self.record_view(r) for r in selected],
                         retrieval=retrieval,
                         diagnostic=('RECOVERY_REQUIRED' if self.state['pending'] else

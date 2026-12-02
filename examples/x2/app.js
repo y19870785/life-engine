@@ -46,6 +46,20 @@ function render(value) {
     ? '在终端用刚才那条命令重开：同样的 --name 会自动接着上次的记录'
     : `py -3.12 -I -S -B -X utf8 tools/experience_x2.py start --fixture ${value.fixture} --offline`;
   $('turn').textContent = live ? '记录一轮' : '记录一轮 · 离线回放';
+  const claims = $('claims');
+  claims.replaceChildren();
+  if (['roleplay', 'interrupted'].includes(value.phase) && (value.suggested_claims || []).length) {
+    const tip = document.createElement('p');
+    tip.className = 'hint';
+    tip.textContent = '她说过的话（勾选后才会写进回忆，且仍需你明确接受）';
+    claims.appendChild(tip);
+    for (const sentence of value.suggested_claims) {
+      const label = document.createElement('label');
+      const box = document.createElement('input'); box.type = 'checkbox'; box.value = sentence;
+      label.append(box, document.createTextNode(' ' + sentence));
+      claims.appendChild(label);
+    }
+  }
   $('turns').replaceChildren();
   for (const turn of value.turns) {
     const p = document.createElement('p'); p.textContent = `你：${turn.user}\n${live ? '她：' : '回放：'}${turn.model}`; $('turns').append(p);
@@ -95,7 +109,7 @@ async function action(name, data = {}, idempotent = false) {
 }
 $('new').addEventListener('click', () => action('new'));
 $('turn').addEventListener('click', () => action('turn', {text: $('input').value}, true));
-$('finish').addEventListener('click', () => action('finish', {}, true));
+$('finish').addEventListener('click', () => action('finish', {claims: [...document.querySelectorAll('#claims input:checked')].map(box => box.value)}, true));
 $('accept').addEventListener('click', () => action('accept', {revision: state.revision}, true));
 $('end').addEventListener('click', () => action('end'));
 $('search').addEventListener('click', async () => { try { render(await call('/api/query', {query: $('query').value})); } catch(e) { message(e.message); } });

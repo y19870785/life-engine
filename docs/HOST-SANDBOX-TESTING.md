@@ -1,5 +1,7 @@
 # Hermes / OpenClaw Host Sandbox 测试指南
 
+> **当前状态以 [STATUS.md](STATUS.md) 为准。** 本文中的 `ACTIVE_MAINLINE` / `ACTIVE_STAGE` 是历史记录（2026-10 门禁快照），不代表当前主线。
+
 ## CURRENT CANONICAL STATE — GOV-SOUL-ROADMAP1
 
 [Soul Continuity 主线](architecture/GOV-SOUL-ROADMAP1-SOUL-CONTINUITY-MAINLINE.md)已设为 `ACTIVE_MAINLINE`；Soul Continuity Sandbox 仍可在**单独明确授权**下受控测试，本治理任务不授权任何 Host 操作。A2 retry / HLV4-B 已转入 `DEFERRED Host Integration Track / NOT AUTHORIZED`，不再是默认下一阶段。Full Private RP = `FROZEN_EXTERNAL_BLOCKER / NOT FOR PRODUCTION`；其 Core RP Runtime 保留。
