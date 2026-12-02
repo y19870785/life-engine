@@ -49,6 +49,13 @@ class HintTests(unittest.TestCase):
         self.assertEqual(step, 'NEEDS_FINISH')
         self.assertIn('没有收尾', hint)
 
+        # A9 的另一半：有完整轮次时，按提示收尾应真的能收，而不是只给一句提示。
+        again.mutate('finish', request())
+        self.assertEqual(again.view()['phase'], 'candidate')
+        again.mutate('accept', request(revision=again.view()['revision']))
+        self.assertEqual(again.view()['phase'], 'accepted')
+        self.assertEqual(len(again.view('蓝灯书店')['recalls']), 1)
+
     def test_view_exposes_storage_and_character(self):
         c = self.controller()
         view = c.view()
