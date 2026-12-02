@@ -1,5 +1,10 @@
 # 给本机 Hermes / OpenClaw 的接入任务
 
+> **当前状态以 [docs/STATUS.md](docs/STATUS.md) 为准。**
+> 本文件下文关于 "Soul Continuity = `ACTIVE_MAINLINE` / `M1 = ACTIVE_STAGE`" 的表述是 2026-10 的门禁快照；
+> 现行主线是 `ROLEPLAY-RECALL`（X2），Soul Continuity M1 写入路径为 `PARKED`，W1 为 `BLOCKED: HOST_DEPENDENCY_GAP`。
+> 门禁规则仍有效：任何 Host 安装、Gateway 或发送操作都需单独授权。
+
 > **CURRENT — Soul Continuity Plan V2 = APPROVED_PLANNING_BASELINE / NOT_EXECUTION_AUTHORIZATION**：[后续开发计划](docs/planning/SOUL-CONTINUITY-DEVELOPMENT-PLAN.md)已通过独立规划审核，`SP-006S0 = DONE`。`M1 = ACTIVE_STAGE`，当前仅 [M1-P0 持久化协议冻结](docs/architecture/M1-P0-CONTINUITY-PERSISTENCE-PROTOCOL.md)获 `AUTHORIZED / PROTOCOL_FREEZE_ONLY`；M1 Runtime/Schema/Migration、M1.x、M2 均 `NOT AUTHORIZED`，不改变下文 Host 操作门禁。
 
 > **CURRENT — Soul Continuity 主线**：Soul Continuity 是 `ACTIVE_MAINLINE`。SP-006S0 已独立完成；M1-P0 是文档门禁，未来 Ready、Merge、M1 实施各需单独授权。受控 Host Sandbox = `TESTABLE / EXPLICIT_AUTHORIZATION_REQUIRED`；Real Delivery Host Integration（A2 retry、HLV4-B）= `DEFERRED / NOT AUTHORIZED`；Full Private RP = `FROZEN_EXTERNAL_BLOCKER / NOT FOR PRODUCTION`。下列接入步骤只有取得单独 Host 操作授权才能执行，本任务不授权安装、Gateway 或发送。
