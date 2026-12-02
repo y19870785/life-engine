@@ -1,4 +1,5 @@
 """X2-B 模型出口：配置校验、账本硬预算、响应解析与失败隔离。"""
+import inspect
 import json
 import os
 from pathlib import Path
@@ -50,7 +51,9 @@ class FakeOpener:
         self.responses = list(responses)
         self.calls = []
 
-    def open(self, request, timeout=None, context=None):
+    # 刻意与真实 OpenerDirector.open 同签名：多传 context= 会直接 TypeError，
+    # 这样"测试替身比真实对象宽容"的漏洞不会再次出现。
+    def open(self, request, timeout=None):
         self.calls.append(request)
         result = self.responses.pop(0)
         if isinstance(result, Exception):
@@ -138,6 +141,26 @@ class LedgerTests(unittest.TestCase):
             Ledger(self.path, self.config)
         self.assertEqual(caught.exception.code, 'MODEL_LEDGER_CORRUPT')
 
+    def test_two_instances_share_one_budget(self):
+        a = Ledger(self.path, self.config)
+        b = Ledger(self.path, self.config)
+        a.reserve(10)
+        b.reserve(10)
+        a.reserve(10)
+        self.assertEqual(Ledger(self.path, self.config).requests, 3)
+        with self.assertRaises(ModelError) as caught:
+            b.reserve(10)
+        self.assertEqual(caught.exception.code, 'MODEL_BUDGET_EXHAUSTED')
+
+    def test_ledger_disappearing_is_not_treated_as_zero(self):
+        first = Ledger(self.path, self.config)
+        first.reserve(10)
+        second = Ledger(self.path, self.config)
+        self.path.unlink()
+        with self.assertRaises(ModelError) as caught:
+            second.reserve(10)
+        self.assertEqual(caught.exception.code, 'MODEL_LEDGER_MISSING')
+
     def test_settle_returns_unused_reservation(self):
         ledger = Ledger(self.path, self.config)
         ledger._worst_input = 1000
@@ -202,6 +225,23 @@ class ClientTests(unittest.TestCase):
         client.reply([{'role': 'user', 'content': 'x'}])
         self.assertEqual(client.ledger.requests, 1)
         self.assertGreater(client.ledger.output_tokens, 0)
+
+    def test_default_opener_does_not_accept_context_at_call_time(self):
+        # 真实 OpenerDirector.open 只有 (fullurl, data, timeout)；
+        # 这里直接检查默认构造出来的 opener 签名，防止再次把它当 session 用。
+        client = ModelClient(self.config, Ledger(self.path, self.config),
+                             environ={'X2_MODEL_API_KEY': 'k'})
+        self.assertNotIn('context', inspect.signature(client._opener.open).parameters)
+
+    def test_unexpected_opener_failure_becomes_model_error(self):
+        class Boom:
+            def open(self, request, timeout=None):
+                raise TypeError('unexpected kwarg')
+        client = ModelClient(self.config, Ledger(self.path, self.config),
+                             environ={'X2_MODEL_API_KEY': 'k'}, opener=Boom())
+        with self.assertRaises(ModelError) as caught:
+            client.reply([{'role': 'user', 'content': 'x'}])
+        self.assertEqual(caught.exception.code, 'MODEL_CLIENT_ERROR')
 
     def test_network_window_is_closed_outside_requests(self):
         self.assertFalse(x2_model.network_allowed())

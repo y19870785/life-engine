@@ -13,9 +13,19 @@ async function call(path, body) {
     headers['Content-Type'] = 'application/json'; headers['X-X2-CSRF'] = csrf;
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(path, options);
-  const result = await response.json();
-  if (!response.ok) throw new Error(`${result.code} · 阶段 ${result.stage}`);
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (network) {
+    const error = new Error('本地服务不可达'); error.definite = false; throw error;
+  }
+  let result = {};
+  try { result = await response.json(); } catch (parse) { result = {}; }
+  if (!response.ok) {
+    const error = new Error(`${result.code || 'HTTP_' + response.status} · 阶段 ${result.stage || 'http'}`);
+    error.definite = true; // 服务器明确拒绝：重试必须换一个新请求
+    throw error;
+  }
   return result;
 }
 function render(value) {
@@ -31,7 +41,7 @@ function render(value) {
     : '本页没有真实模型、真实小雪、生产 Host 或消息发送。请只输入合成情节。';
   $('hint').textContent = value.hint || '';
   $('world').textContent = value.world ? `眼下：${value.world.date} ${value.world.slot} · 在${value.world.place}，${value.world.activity}` : '';
-  $('identity').textContent = `${value.version} · ${companion ? 'store' : 'fixture'} ${value.fixture} · 阶段 ${value.phase} · ${value.sessions}/7 故事`;
+  $('identity').textContent = `${value.version} · ${companion ? 'store' : 'fixture'} ${value.fixture} · 阶段 ${value.phase} · ${value.sessions}/${value.session_limit || 7} 故事`;
   $('reopen').textContent = companion
     ? '在终端用刚才那条命令重开：同样的 --name 会自动接着上次的记录'
     : `py -3.12 -I -S -B -X utf8 tools/experience_x2.py start --fixture ${value.fixture} --offline`;
@@ -77,7 +87,10 @@ async function action(name, data = {}, idempotent = false) {
     }
     render(await call(`/api/${name}`, body));
     pending.delete(name);
-  } catch (error) { message(`${error.message}。操作结果不确定时请保留 fixture，停止并重开；不要更换身份重试。`); }
+  } catch (error) {
+    if (error.definite) pending.delete(name); // 明确拒绝不留缓存，否则改正后仍会重发旧内容
+    message(`${error.message}。操作结果不确定时请保留 fixture，停止并重开；不要更换身份重试。`);
+  }
   finally { busy = false; }
 }
 $('new').addEventListener('click', () => action('new'));
