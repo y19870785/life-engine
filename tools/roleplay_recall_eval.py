@@ -24,7 +24,7 @@ from life_engine.memory import (AudienceKind, IdempotencyIdentity, MemoryAudienc
 from life_engine.memory_repository import MemoryFailure, MemoryRuntimeError  # noqa: E402
 
 CORPUS = ROOT / 'tests' / 'fixtures' / 'roleplay_recall_eval' / 'v2.json'
-CORPUS_SHA256 = '3d0cee784b60bf8ef3508bad0bab225ecd438ed4832332a1a7b86d574499295a'
+CORPUS_SHA256 = '26ebd3943a9b6f1338269c50411c764dfe4197b41ba35dc020a4dc33466e6fd2'
 UUID_PATTERN = re.compile(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}')
 PHASES = ('retrieval', 'summary', 'characters', 'boundaries', 'retry', 'generic_mutations')
 REQUIRED_PROBES = frozenset({
