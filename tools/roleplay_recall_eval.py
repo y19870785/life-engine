@@ -23,8 +23,8 @@ from life_engine.memory import (AudienceKind, IdempotencyIdentity, MemoryAudienc
                                 MemoryKind, MemorySubject, SubjectKind)  # noqa: E402
 from life_engine.memory_repository import MemoryFailure, MemoryRuntimeError  # noqa: E402
 
-CORPUS = ROOT / 'tests' / 'fixtures' / 'roleplay_recall_eval' / 'v1.json'
-CORPUS_SHA256 = '82859adddc510cf350dcf963f8456cd43f1f135b8de9de2784faab2a959eebc0'
+CORPUS = ROOT / 'tests' / 'fixtures' / 'roleplay_recall_eval' / 'v2.json'
+CORPUS_SHA256 = '3d0cee784b60bf8ef3508bad0bab225ecd438ed4832332a1a7b86d574499295a'
 UUID_PATTERN = re.compile(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}')
 PHASES = ('retrieval', 'summary', 'characters', 'boundaries', 'retry', 'generic_mutations')
 REQUIRED_PROBES = frozenset({
@@ -69,7 +69,7 @@ def load_corpus():
     if hashlib.sha256(raw).hexdigest() != CORPUS_SHA256:
         raise EvaluationError('CORPUS_HASH_MISMATCH')
     corpus = json.loads(raw)
-    if corpus['version'] != 'RR-EVAL-01/v1' or corpus['scope'] != 'LOCAL_SYNTHETIC':
+    if corpus['version'] != 'RR-EVAL-01/v2' or corpus['scope'] != 'LOCAL_SYNTHETIC':
         raise EvaluationError('CORPUS_VERSION_UNSUPPORTED')
     return corpus
 
@@ -347,7 +347,7 @@ def validate_completion(report, corpus):
 def evaluate():
     """每次全新合成环境；执行成功与安全、质量分别呈现。"""
     report = {
-        'version': 'RR-EVAL-01/v1', 'scope': 'LOCAL_SYNTHETIC',
+        'version': 'RR-EVAL-01/v2', 'scope': 'LOCAL_SYNTHETIC',
         'bindings': {'corpus_sha256': CORPUS_SHA256},
         'execution': {'status': 'NOT_EXECUTED', 'completed_phases': []},
         'safety': {'status': 'NOT_EXECUTED', 'checks': [], 'required_probe_ids': sorted(REQUIRED_PROBES)},

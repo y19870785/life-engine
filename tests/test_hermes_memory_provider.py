@@ -83,13 +83,11 @@ class RecallServiceTests(unittest.TestCase):
         self.service.remember_turn('assistant', '这次手动出图已经跑通了，图在这里。')
         self.service.flush_recall()
         content = self.service.recall()[0].content
-        self.assertIn('图在这里', content, '最近的动作结果必须出现在回忆录里')
+        # 摘录只收用户说过的陈述：assistant 文本（含动作/出图结果）不会进入回忆正文。
+        self.assertNotIn('图在这里', content, 'assistant 文本不得成为"期间记得的事"')
+        self.assertNotIn('第0轮的回应', content)
         highlights = [line[2:] for line in content.splitlines() if line.startswith('- ')]
-        self.assertEqual(highlights, ['第0轮的要求', '第0轮的回应', '第1轮的要求',
-                                      '第1轮的回应', '第3轮的要求',
-                                      '这次手动出图已经跑通了，图在这里。'])
-        self.assertIn('第3轮的要求', highlights)
-        self.assertEqual(len(highlights), 6)
+        self.assertEqual(highlights, ['第0轮的要求', '第1轮的要求', '第2轮的要求', '第3轮的要求'])
         self.assertEqual(len(highlights), len(set(highlights)))
 
     def test_second_recall_contains_only_the_new_batch(self):
