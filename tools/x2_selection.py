@@ -1,4 +1,5 @@
 """从 C2 审定快照抽出的纯选择闭包；不导入 Hermes provider。"""
+import re
 import unicodedata
 MAX_HIGHLIGHT_BYTES = 180
 MAX_HIGHLIGHTS = 6
@@ -50,6 +51,48 @@ def _select_highlights(records):
 
 
 MAX_QUERY_BYTES = 4096
+
+CLAIM_SPLIT = re.compile(r'(?<=[。！!？?；;\n])')
+QUESTION_TAILS = ('？', '?', '吗', '呢')
+QUESTION_WORDS = ('什么', '怎么', '为什么', '谁', '哪里', '哪儿', '多少',
+                  '是不是', '有没有', '能不能', '可不可以', '何时', '什么时候',
+                  '几点', '多久', '多大', '多远', '几天', '几次')
+
+
+def _claims(text):
+    """把一条用户消息拆成陈述句；提问与试探不算发生过的事。
+
+    逐句判断而不是看整条消息的最后一个字符：这样
+    "我们捡到银铃。你还记得吗？" 保留前半句，"店主是不是叫阿青" 不当作事实记录。
+    代价是含疑问词的陈述句会被保守丢弃——宁可少记，不把没发生的事写进回忆。
+    """
+    claims = []
+    for sentence in CLAIM_SPLIT.split((text or '').strip()):
+        body = sentence.strip()
+        if not body:
+            continue
+        if body.endswith(QUESTION_TAILS) or any(word in body for word in QUESTION_WORDS):
+            continue
+        claims.append(body)
+    return claims
+
+
+def select_claims(records, limit=MAX_HIGHLIGHTS):
+    """只从用户回执里取陈述句，按出现顺序去重后取前 limit 条。"""
+    from life_engine.domain import SourceType
+    seen, picked = set(), []
+    for record in records:
+        if record.provenance.source_type is not SourceType.USER_REPORT:
+            continue
+        for claim in _claims(record.content):
+            text = _excerpt(claim)
+            if text and text not in seen:
+                seen.add(text)
+                picked.append(text)
+            if len(picked) >= limit:
+                return tuple(picked)
+    return tuple(picked)
+
 
 
 

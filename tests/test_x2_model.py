@@ -265,6 +265,11 @@ class MessageTests(unittest.TestCase):
         self.assertTrue(content.rstrip().endswith(meta), '元规则必须在系统提示最末，避免被角色卡压过去')
         self.assertIn('角色扮演', content)
 
+    def test_meta_rules_forbid_unsupported_negatives(self):
+        from x2_runtime import META_RULES
+        self.assertIn('我没见过', META_RULES)
+        self.assertIn('没提过', META_RULES)
+
     def test_meta_rules_are_optional(self):
         messages = x2_model.build_messages('角色', '这是扮演', '', [], '你好')
         self.assertEqual(messages[0]['content'], '角色\n\n这是扮演')
