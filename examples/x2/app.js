@@ -50,7 +50,13 @@ function render(value) {
   $('accept').disabled = value.phase !== 'candidate';
   $('end').disabled = !['candidate', 'accepted'].includes(value.phase);
   $('new').disabled = !['empty', 'ended'].includes(value.phase);
-  message(`${value.diagnostic} · 反馈 ${value.feedback_count} 条。未接受候选不可召回；没有命中也可能是词面不匹配。`);
+  const explain = {
+    RECENT_FALLBACK: '没有词面命中，下面是最近发生过的事（未必与这句话相关）。',
+    NO_LEXICAL_MATCH: '有已接受的回忆，但这句话没有词面命中；换用原词试试，或留空看最近的事。',
+    NO_ACCEPTED_RECALL: '还没有已接受的回忆。先扮演、生成候选并明确接受。',
+    RECALL_MATCH: '按词面命中了已接受的回忆。'
+  }[value.diagnostic] || '未接受候选不可召回。';
+  message(`${value.diagnostic} · 反馈 ${value.feedback_count} 条。${explain}`);
 }
 async function action(name, data = {}, idempotent = false) {
   if (busy) return;

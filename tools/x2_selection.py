@@ -243,6 +243,30 @@ def _bullets(content):
 
 
 
+def _is_recall_probe(query):
+    """明确的回忆提问：这些说法下，没命中词面也应该给出最近的事。"""
+    markers = ('还记得', '记不记得', '记得', '上次', '之前', '那天', '那时候', '以前')
+    return any(marker in query for marker in markers)
+
+
+def select_recall_ex(records, query, limit):
+    """返回 (records, mode)。mode: RECENT / LEXICAL / FALLBACK / NONE。
+
+    换说法常常没有词面重叠。此时如果是明确的回忆提问，就给出最近发生的事，
+    并让调用方带上"未必相关"的标注；其余情况保持空结果，不假装命中。
+    """
+    if not query.strip():
+        order = lambda record: (record.created_at, str(record.memory_id))
+        return sorted(records, key=order, reverse=True)[:limit], 'RECENT'
+    matched = select_recall(records, query, limit)
+    if matched:
+        return matched, 'LEXICAL'
+    if records and _is_recall_probe(query):
+        order = lambda record: (record.created_at, str(record.memory_id))
+        return sorted(records, key=order, reverse=True)[:limit], 'FALLBACK'
+    return [], 'NONE'
+
+
 def select_recall(records, query, limit):
     """query 已校验/归一化；返回原对象，全部强证据候选按证据长度再时间排序。"""
     order = lambda record: (record.created_at, str(record.memory_id))
