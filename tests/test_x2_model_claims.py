@@ -6,6 +6,7 @@ import unittest
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'tools'),
                 str(Path(__file__).resolve().parents[1] / 'runtime')]
 from x2_runtime import Controller, X2Error
+from x2_selection import memory_candidates
 from x2_web import make_server
 from test_x2_runtime import request
 from test_x2_web import Client
@@ -108,6 +109,24 @@ class ClaimHttpTests(unittest.TestCase):
         _, found, _ = client.send('POST', '/api/query', {'query': ''})
         self.assertIn('她说过、你确认过的', found['recalls'][0]['content'])
         self.assertIn(claims[0], found['recalls'][0]['content'])
+
+
+class CandidateFilterTests(unittest.TestCase):
+    def test_only_complete_statements_are_offered(self):
+        reply = ('（听到灯塔两个字，她的手收紧了些）……灯塔。'
+                 '（她低下头）我小时候，家里人说灯塔是给迷路的人照路的。'
+                 '后来我就一直觉得，那地方挺干净的。'
+                 '（她抬眼看你）你想去做什么？')
+        picked = memory_candidates(reply)
+        self.assertIn('（听到灯塔两个字，她的手收紧了些）……灯塔。', picked)
+        self.assertIn('（她低下头）我小时候，家里人说灯塔是给迷路的人照路的。', picked)
+        self.assertIn('后来我就一直觉得，那地方挺干净的。', picked)
+        self.assertNotIn('你想去做什么？', picked)
+        for item in picked:
+            self.assertTrue(item.endswith(('。', '！', '!')), item)
+
+    def test_action_only_fragment_is_not_a_candidate(self):
+        self.assertEqual(memory_candidates('（她顿了顿，抬眼看你）'), [])
 
 
 if __name__ == '__main__':

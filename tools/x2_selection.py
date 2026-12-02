@@ -77,9 +77,32 @@ def _claims(text):
     return claims
 
 
+_PARENTHETICAL = re.compile(r'[（(][^（）()]*[）)]')
+_SENTENCE_CLOSERS = '。！!？?'
+
+
 def sentences(text):
-    """把一段回复按句子拆开（保留标点），供页面让用户勾选角色原句。"""
+    """把一段回复按句子拆开（保留标点）。"""
     return [part.strip() for part in CLAIM_SPLIT.split((text or '').strip()) if part.strip()]
+
+
+def memory_candidates(text):
+    """挑出适合"她说过、你确认过的"的句子。
+
+    只保留完整陈述句：以句号/感叹号/问号结尾、去掉括号动作描写后仍有实义、
+    且不是提问。半句和纯动作（如"（她顿了顿）"）不作为候选，避免用户勾到
+    一句没有内容的碎片。
+    """
+    picked = []
+    for part in sentences(text):
+        if part[-1] not in _SENTENCE_CLOSERS:
+            continue
+        if part[-1] in '？?' or part.endswith('吗'):
+            continue
+        if len(_PARENTHETICAL.sub('', part).strip()) < 4:
+            continue
+        picked.append(part)
+    return picked
 
 
 def select_claims(records, limit=MAX_HIGHLIGHTS):
