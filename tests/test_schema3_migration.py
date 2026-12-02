@@ -30,13 +30,24 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = '399b084a8a5dfd76eb2aa3d0aac9ebbaafd35260'
 
 
+def _git_env():
+    """子进程 git 不继承调用进程的 GIT_* 变量。
+
+    同进程里其他测试可能临时改写 os.environ；一旦留下只有 GIT_CONFIG_VALUE_n
+    却没有 GIT_CONFIG_COUNT 的组合，git 会以 128 失败（missing config value）。
+    这里只清掉 GIT_*，其余环境照旧，断言不变。
+    """
+    return {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+
+
 class MigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.old_temp = tempfile.TemporaryDirectory(prefix='原版 Schema 2 ')
         cls.old_package = Path(cls.old_temp.name)
         archive = subprocess.run(['git', 'archive', '--format=zip', BASE, 'runtime'], cwd=ROOT,
-                                 capture_output=True, check=True, timeout=30).stdout
+                                 capture_output=True, check=True, timeout=30,
+                                 env=_git_env()).stdout
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             zipped.extractall(cls.old_package)
 

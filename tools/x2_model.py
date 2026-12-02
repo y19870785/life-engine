@@ -23,6 +23,7 @@ import urllib.parse
 import urllib.request
 
 VERSION = 'X2-B-L1.0'
+LEDGER_LOCK_SECONDS = 5
 
 # 只有在这个窗口内允许出网；由审计钩子检查，避免任何旁路连接。
 _ALLOWED = False
@@ -138,17 +139,29 @@ class ModelConfig:
 
 
 class Ledger:
-    """按 authorization 持有的预算账本；原子写、进程锁、与配置摘要绑定。"""
+    """按 authorization 持有的预算账本：跨进程互斥、原子写、与配置摘要绑定。
+
+    每个进程都会在锁内重新读取文件再计算，避免两个进程各自用内存计数覆盖对方；
+    已存在过的账本若在运行中消失，拒绝按零重新开始。
+    """
 
     def __init__(self, path, config):
         self.path, self.config = Path(path), config
         self.requests = 0
         self.input_tokens = 0
         self.output_tokens = 0
+        self._worst_input = 0
+        self._existed = self.path.exists()
         self._load()
 
-    def _load(self):
+    def _locked(self):
+        from life_engine import durable
+        return durable.locked(self.path.parent, 'model-ledger', timeout=LEDGER_LOCK_SECONDS)
+
+    def _load(self, *, required=False):
         if not self.path.exists():
+            if required and self._existed:
+                raise ModelError('MODEL_LEDGER_MISSING', 'field')
             return
         try:
             data = json.loads(self.path.read_text(encoding='utf-8'))
@@ -162,6 +175,7 @@ class Ledger:
             self.output_tokens = int(data['output_tokens'])
         except (KeyError, TypeError, ValueError):
             raise ModelError('MODEL_LEDGER_CORRUPT', 'fields') from None
+        self._existed = True
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -176,33 +190,38 @@ class Ledger:
                            'updated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())},
                           stream, ensure_ascii=False)
             os.replace(temporary, str(self.path))
+            self._existed = True
         except Exception:
             if os.path.exists(temporary):
                 os.unlink(temporary)
             raise
 
     def reserve(self, worst_input_tokens):
-        """发请求前先记账：宁可多算，不能少算。"""
+        """发请求前先记账：锁内重读、宁可多算，不能少算。"""
         worst_output = self.config.max_output_tokens_per_request
-        if self.requests + 1 > self.config.max_requests_total:
-            raise ModelError('MODEL_BUDGET_EXHAUSTED', 'requests')
-        if self.input_tokens + worst_input_tokens > self.config.max_input_tokens_total:
-            raise ModelError('MODEL_BUDGET_EXHAUSTED', 'input_tokens')
-        if self.output_tokens + worst_output > self.config.max_output_tokens_total:
-            raise ModelError('MODEL_BUDGET_EXHAUSTED', 'output_tokens')
-        self.requests += 1
-        self.input_tokens += worst_input_tokens
-        self.output_tokens += worst_output
-        self.save()
+        with self._locked():
+            self._load(required=True)
+            if self.requests + 1 > self.config.max_requests_total:
+                raise ModelError('MODEL_BUDGET_EXHAUSTED', 'requests')
+            if self.input_tokens + worst_input_tokens > self.config.max_input_tokens_total:
+                raise ModelError('MODEL_BUDGET_EXHAUSTED', 'input_tokens')
+            if self.output_tokens + worst_output > self.config.max_output_tokens_total:
+                raise ModelError('MODEL_BUDGET_EXHAUSTED', 'output_tokens')
+            self.requests += 1
+            self.input_tokens += worst_input_tokens
+            self.output_tokens += worst_output
+            self.save()
 
     def settle(self, actual_input, actual_output):
         """按真实用量回补差额；actual 为 None 时保留最坏记账。"""
-        if actual_input is None or actual_output is None:
+        with self._locked():
+            self._load(required=True)
+            if actual_input is None or actual_output is None:
+                self.save()
+                return
+            self.input_tokens += int(actual_input) - self._worst_input
+            self.output_tokens += int(actual_output) - self.config.max_output_tokens_per_request
             self.save()
-            return
-        self.input_tokens += int(actual_input) - self._worst_input
-        self.output_tokens += int(actual_output) - self.config.max_output_tokens_per_request
-        self.save()
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -229,8 +248,11 @@ class ModelClient:
     def __init__(self, config, ledger, environ=None, opener=None):
         self.config, self.ledger = config, ledger
         self._credential = config.credential(environ)
+        context = ssl.create_default_context()
         self._opener = opener or urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), _NoRedirect())
+            urllib.request.ProxyHandler({}),
+            urllib.request.HTTPSHandler(context=context),
+            _NoRedirect())
 
     def payload(self, messages):
         body = json.dumps({'model': self.config.model, 'messages': messages,
@@ -253,10 +275,9 @@ class ModelClient:
             'Accept': 'application/json',
             'User-Agent': 'life-engine-x2/' + VERSION,
         })
-        context = ssl.create_default_context()
         try:
             with network_window():
-                with self._opener.open(request, timeout=self.config.timeout_seconds, context=context) as response:
+                with self._opener.open(request, timeout=self.config.timeout_seconds) as response:
                     if response.status != 200:
                         raise ModelError('MODEL_HTTP_ERROR', str(response.status))
                     raw = response.read(self.config.max_body_bytes + 1)
@@ -266,6 +287,8 @@ class ModelClient:
             raise
         except (urllib.error.URLError, TimeoutError, OSError):
             raise ModelError('MODEL_TRANSPORT_ERROR', 'unknown_outcome') from None
+        except Exception as exc:  # 任何未预期失败都必须变成可读错误，不能逃出成 RECOVERY_REQUIRED
+            raise ModelError('MODEL_CLIENT_ERROR', type(exc).__name__) from None
         if len(raw) > self.config.max_body_bytes:
             raise ModelError('MODEL_RESPONSE_TOO_LARGE', str(len(raw)))
         try:

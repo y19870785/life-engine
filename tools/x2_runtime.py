@@ -50,6 +50,9 @@ class _TextCharacter:
 BOUNDARY = ('以下内容都是角色扮演中的虚构经历，不是现实事实。'
             '回忆只用于让对话自然接续；不要把它当成现实世界里发生过的事，也不要补写没发生过的细节。')
 REPLAY = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险。'
+MAX_SESSIONS = 7
+MAX_COMPANION_SESSIONS = 200
+MAX_COMPLETED_ENTRIES = 4096
 
 
 class X2Error(Exception):
@@ -156,7 +159,7 @@ def validate_control(value):
             raise ValueError()
         if value['probe'] != dict(isolated=True, no_site=True, module_inside_release=True):
             raise ValueError()
-        if type(value['sessions']) is not list or len(value['sessions']) > 7:
+        if type(value['sessions']) is not list or len(value['sessions']) > MAX_COMPANION_SESSIONS:
             raise ValueError()
         for session in value['sessions']:
             if set(session) != {'scope', 'character', 'binding', 'started', 'phase', 'turns', 'candidate', 'accepted'}:
@@ -171,7 +174,7 @@ def validate_control(value):
                     raise ValueError()
                 DomainId.parse(turn['user'])
                 DomainId.parse(turn['model'])
-        if type(value['completed']) is not dict or len(value['completed']) > 42:
+        if type(value['completed']) is not dict or len(value['completed']) > MAX_COMPLETED_ENTRIES:
             raise ValueError()
         for key, digest in value['completed'].items():
             if not re.fullmatch('[0-9a-f]{32}', key) or not re.fullmatch('[0-9a-f]{64}', digest):
@@ -311,8 +314,14 @@ class Controller:
                                        DomainId.parse(self.state['soul_scope'][0]))
                 self.soul_scope = scope(self.state['soul_scope'])
                 self.recover()
-                if self.state['sessions'] and self.current()['phase'] == 'roleplay':
-                    self.current()['phase'] = 'interrupted'
+                if self.state['sessions']:
+                    current = self.current()
+                    if current['phase'] == 'roleplay':
+                        current['phase'] = 'interrupted'
+                    if current['phase'] in ('roleplay', 'interrupted') and not current['turns']:
+                        # 空故事（新建后一句没说就关掉）没有可收尾的内容，
+                        # 不能留下一个只能"生成候选"却注定 NO_COMPLETE_TURN 的死角。
+                        current['phase'] = 'ended'
                     self.save()
             self.soul_owner = OwnerMemoryContext(self.actor, self.soul_scope)
             self.soul_session = self._session(self.soul_scope, None, renew=True)
@@ -408,7 +417,8 @@ class Controller:
             raise X2Error('RECOVERY_REQUIRED', 'recovery')
         if self.state['sessions'] and self.current()['phase'] != 'ended':
             raise X2Error('END_ROLEPLAY_FIRST')
-        if len(self.state['sessions']) >= 7:
+        limit = MAX_COMPANION_SESSIONS if self.portable else MAX_SESSIONS
+        if len(self.state['sessions']) >= limit:
             raise X2Error('FIXTURE_LIMIT_REACHED')
         # World 多步建立没有跨 API 原子事务。先持久标记，未知结果一律保全停写。
         self.state['pending'] = dict(action='new', payload={}, time=stamp())
@@ -456,6 +466,12 @@ class Controller:
                     target = scope(s['scope'])
                     user = self.receipt(target, 'x2-turn', key + ':user')
                     model = self.receipt(target, 'x2-turn', key + ':model')
+                    if user is None and model is None:
+                        # 两条回执都不存在：这一轮什么都没写进去（例如联网前就失败）。
+                        # 丢弃 pending 让用户继续用，而不是把归档永久卡死。
+                        self.state['pending'] = None
+                        self.save()
+                        return
                     if user and not model:
                         raise X2Error('INCOMPLETE_TURN', 'recovery')
                     if not user or not model:
@@ -592,7 +608,9 @@ class Controller:
                                 or r.provenance.canon_status is not CanonStatus.CANDIDATE))):
                         raise X2Error('SOURCE_MEMBERSHIP_DENIED', 'finish')
                     records.append(r)
-            source = recall.RecallSource(target, '灯塔守望者', 'x2-synthetic-v1', len(session['turns']),
+            source = recall.RecallSource(target, self.character.name or CHARACTER_NAME,
+                                         'x2-card:' + (self.character.name or 'default'),
+                                         len(session['turns']),
                 datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), _select_highlights(records))
             candidate = recall.record_recall(self.memory, self.soul_owner, source,
                                              identity=IdempotencyIdentity('x2-finish', key))
@@ -775,7 +793,9 @@ class Controller:
                                     'RECENT_FALLBACK' if retrieval == 'FALLBACK' else
                                     'RECALL_MATCH' if selected else
                                     'NO_LEXICAL_MATCH' if visible else 'NO_ACCEPTED_RECALL'),
-                        sessions=len(self.state['sessions']), feedback_count=len(self.state['feedback']))
+                        sessions=len(self.state['sessions']),
+                        session_limit=MAX_COMPANION_SESSIONS if self.portable else MAX_SESSIONS,
+                        feedback_count=len(self.state['feedback']))
 
     def export(self):
         with self.mutex:
