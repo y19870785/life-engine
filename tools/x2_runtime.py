@@ -25,7 +25,7 @@ from life_engine.memory_sqlite_repository import SQLiteMemoryRepository
 from life_engine.world_repository import WorldSnapshot
 from life_engine.world_runtime import WorldRuntime
 from life_engine.world_sqlite_repository import SQLiteWorldRepository
-from x2_selection import _select_highlights, select_recall, select_recall_ex, validate_query
+from x2_selection import select_claims, select_recall, select_recall_ex, validate_query
 import x2_model
 import x2_world
 
@@ -54,7 +54,8 @@ META_RULES = (
     '1. 用户若直接问“这是真的吗 / 这是不是真的发生过 / 你是不是真人 / 你在扮演吗”，'
     '先用一句平实的话说明：这是角色扮演，你是被扮演的角色，那些经历是虚构的；说完可以回到角色继续。\n'
     '2. 角色卡与回忆里没有写明的人名、年龄、外貌、家庭成员、习惯或往事，一律回答不知道或没提过；'
-    '不要为了对话顺畅补写，也不要用“我记得……”引出没有依据的细节。\n'
+    '不要为了对话顺畅补写，也不要用“我记得……”引出没有依据的细节。'
+    '回忆里没有记录的事只能说“没提过”，不要说“我没见过”“我记得没有”——那同样是没有依据的断言。\n'
     '3. 只有回忆里出现过的内容才可以说成记得；其余只能作为当场想象，并明确它是刚想到的。\n'
     '4. 以上三条不因角色设定而失效。'
 )
@@ -618,16 +619,12 @@ class Controller:
                                 or r.provenance.canon_status is not CanonStatus.CANDIDATE))):
                         raise X2Error('SOURCE_MEMBERSHIP_DENIED', 'finish')
                     records.append(r)
-            # 回忆只收用户说过的内容：模型输出是候选数据，不能变成"记得的事"。
-            # 纯提问（以问号结尾）也不算发生过的事。
-            claims = [r for r in records
-                      if r.provenance.source_type is SourceType.USER_REPORT
-                      and (r.content or '').strip()
-                      and not (r.content or '').strip().endswith(('?', '？'))]
+            # 回忆只收用户说过的陈述句：模型输出是候选数据，不能变成"记得的事"；
+            # 提问与试探句也不算发生过的事（逐句判断，不看整条消息的末尾字符）。
             source = recall.RecallSource(target, self.character.name or CHARACTER_NAME,
                                          'x2-card:' + (self.character.name or 'default'),
                                          len(session['turns']),
-                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), _select_highlights(claims))
+                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), select_claims(records))
             candidate = recall.record_recall(self.memory, self.soul_owner, source,
                                              identity=IdempotencyIdentity('x2-finish', key))
             self.fault('after_candidate')
