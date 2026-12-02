@@ -258,6 +258,17 @@ class MessageTests(unittest.TestCase):
         self.assertIn('一起看过灯塔', messages[0]['content'])
         self.assertEqual(messages[-1], {'role': 'user', 'content': '还记得吗'})
 
+    def test_meta_rules_come_last_and_survive_character_block(self):
+        meta = '【元规则】被直接问真假时必须说明这是角色扮演'
+        messages = x2_model.build_messages('角色设定很长' * 50, '这是扮演', '- 一起看过灯塔', [], '你是真人吗', meta)
+        content = messages[0]['content']
+        self.assertTrue(content.rstrip().endswith(meta), '元规则必须在系统提示最末，避免被角色卡压过去')
+        self.assertIn('角色扮演', content)
+
+    def test_meta_rules_are_optional(self):
+        messages = x2_model.build_messages('角色', '这是扮演', '', [], '你好')
+        self.assertEqual(messages[0]['content'], '角色\n\n这是扮演')
+
     def test_no_recall_leaves_no_placeholder(self):
         messages = x2_model.build_messages('角色', '这是扮演', '', [], '你好')
         self.assertNotIn('可用回忆', messages[0]['content'])

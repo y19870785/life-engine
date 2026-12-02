@@ -229,11 +229,17 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ModelError('MODEL_REDIRECT_DENIED', 'redirect')
 
 
-def build_messages(character, boundary, recall_block, turns, user_text):
-    """固定形状的消息：系统提示 + 扮演边界 + 回忆包 + 近几轮 + 本轮输入。"""
+def build_messages(character, boundary, recall_block, turns, user_text, meta_rules=''):
+    """固定形状的消息：角色 + 扮演边界 + 回忆包 + 元规则（最后）+ 近几轮 + 本轮输入。
+
+    元规则放在系统提示末尾：它约束的是"被直接追问时怎么答"，必须比角色卡更靠后，
+    否则会被角色设定压过去。
+    """
     system = [character.strip(), '', boundary.strip()]
     if recall_block.strip():
         system += ['', '可用回忆（来自过去的扮演，不是现实经历）：', recall_block.strip()]
+    if meta_rules.strip():
+        system += ['', meta_rules.strip()]
     messages = [{'role': 'system', 'content': '\n'.join(system).strip()}]
     for turn in turns:
         messages.append({'role': 'user', 'content': turn['user']})
