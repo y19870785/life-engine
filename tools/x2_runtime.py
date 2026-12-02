@@ -90,6 +90,23 @@ def fixture_path(identifier):
     return path
 
 
+def upgrade_companion(identifier):
+    """把归档存储的运行时发布升到当前代码，保留记忆。
+
+    只走既有的 durable.upgrade：备份实例、安装新发布、探针、必要时迁移 Schema，
+    最后一次性切换 registry。失败时旧存储保持可用。
+    """
+    root = companion_path(identifier)
+    if not (root / 'x2.json').is_file():
+        raise X2Error('COMPANION_NOT_FOUND', 'upgrade')
+    install = checked_path(root / 'install')
+    try:
+        d.upgrade(install, PACKAGE)
+    except Exception:
+        raise X2Error('UPGRADE_FAILED', 'upgrade') from None
+    return root
+
+
 def companion_path(identifier):
     """归档存储：用户自己的长期角色，放在主目录而不是临时目录。
 

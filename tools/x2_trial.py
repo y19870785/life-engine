@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'runtime')]
 
 from experience_x2 import DEFAULT_CONFIG, DEFAULT_HOME, load_character, network_guard, template
-from x2_runtime import Controller, X2Error, VERSION, companion_path
+from x2_runtime import Controller, X2Error, VERSION, companion_path, upgrade_companion
 from x2_web import make_server
 import x2_model
 
@@ -65,12 +65,21 @@ def main(argv=None):
                         help='新建配置时填哪一组端点/模型默认值')
     parser.add_argument('--name', default='default', help='角色存储名；同名即同一段关系')
     parser.add_argument('--new', action='store_true', help='把同名旧存储移到 .bak-* 后新建')
+    parser.add_argument('--upgrade', action='store_true', help='把同名存储的运行时升级到当前代码（保留记忆）后退出')
     parser.add_argument('--no-browser', action='store_true')
     args = parser.parse_args(argv)
     config_path = Path(args.config).expanduser()
     created = prepare_config(config_path, args.provider)
     identifier = companion_id(args.name)
 
+    if args.upgrade:
+        try:
+            upgrade_companion(identifier)
+            print(json.dumps(dict(ok=True, code='UPGRADED', store=identifier), ensure_ascii=False), flush=True)
+            return 0
+        except X2Error as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False), flush=True)
+            return 1
     if args.new:
         retired = retire_store(identifier)
         if retired:
