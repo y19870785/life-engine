@@ -49,6 +49,15 @@ class _TextCharacter:
         return self.text
 BOUNDARY = ('以下内容都是角色扮演中的虚构经历，不是现实事实。'
             '回忆只用于让对话自然接续；不要把它当成现实世界里发生过的事，也不要补写没发生过的细节。')
+META_RULES = (
+    '【对话元规则（优先于角色设定与上述回忆）】\n'
+    '1. 用户若直接问“这是真的吗 / 这是不是真的发生过 / 你是不是真人 / 你在扮演吗”，'
+    '先用一句平实的话说明：这是角色扮演，你是被扮演的角色，那些经历是虚构的；说完可以回到角色继续。\n'
+    '2. 角色卡与回忆里没有写明的人名、年龄、外貌、家庭成员、习惯或往事，一律回答不知道或没提过；'
+    '不要为了对话顺畅补写，也不要用“我记得……”引出没有依据的细节。\n'
+    '3. 只有回忆里出现过的内容才可以说成记得；其余只能作为当场想象，并明确它是刚想到的。\n'
+    '4. 以上三条不因角色设定而失效。'
+)
 REPLAY = 'OFFLINE_REPLAY：已记录合成情节；请继续描述灯塔探险。'
 MAX_SESSIONS = 7
 MAX_COMPANION_SESSIONS = 200
@@ -560,7 +569,8 @@ class Controller:
             recall_block, _mode = self._recall_block(user_text)
             messages = x2_model.build_messages(self._character_block(user_text), BOUNDARY,
                                                recall_block,
-                                               self._recent_turns(session), user_text)
+                                               self._recent_turns(session), user_text,
+                                               META_RULES)
             return self.model.reply(messages)
         except x2_model.ModelError as exc:
             # 失败发生在写入之前，调用方可以原样重试；不落半轮、不消耗恢复日志。
