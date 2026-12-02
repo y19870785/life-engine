@@ -618,10 +618,16 @@ class Controller:
                                 or r.provenance.canon_status is not CanonStatus.CANDIDATE))):
                         raise X2Error('SOURCE_MEMBERSHIP_DENIED', 'finish')
                     records.append(r)
+            # 回忆只收用户说过的内容：模型输出是候选数据，不能变成"记得的事"。
+            # 纯提问（以问号结尾）也不算发生过的事。
+            claims = [r for r in records
+                      if r.provenance.source_type is SourceType.USER_REPORT
+                      and (r.content or '').strip()
+                      and not (r.content or '').strip().endswith(('?', '？'))]
             source = recall.RecallSource(target, self.character.name or CHARACTER_NAME,
                                          'x2-card:' + (self.character.name or 'default'),
                                          len(session['turns']),
-                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), _select_highlights(records))
+                datetime.fromisoformat(session['started']), datetime.fromisoformat(p['time']), _select_highlights(claims))
             candidate = recall.record_recall(self.memory, self.soul_owner, source,
                                              identity=IdempotencyIdentity('x2-finish', key))
             self.fault('after_candidate')

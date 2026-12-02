@@ -34,6 +34,20 @@ class ModelTurnTests(unittest.TestCase):
         self.assertEqual(c.view()['mode'], 'OFFLINE_REPLAY / MODEL_NOT_CONNECTED')
         self.assertIn('OFFLINE_REPLAY', c.view()['turns'][-1]['model'])
 
+    def test_meta_rules_are_in_every_real_request(self):
+        from x2_runtime import META_RULES
+        model = FakeModel()
+        c = self.controller(model)
+        c.mutate('new', {})
+        c.mutate('turn', request(text='你是谁'))
+        c.mutate('turn', request(text='再说一句'))
+        self.assertEqual(len(model.messages), 2)
+        for messages in model.messages:
+            system = messages[0]
+            self.assertEqual(system['role'], 'system')
+            self.assertIn(META_RULES, system['content'])
+            self.assertTrue(system['content'].rstrip().endswith(META_RULES))
+
     def test_model_reply_is_recorded_and_boundary_in_prompt(self):
         model = FakeModel()
         c = self.controller(model)
