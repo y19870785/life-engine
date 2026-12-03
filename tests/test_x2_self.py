@@ -1,0 +1,98 @@
+"""书瑶本人模式：人设、关系卡、最近几轮的顺序与上限。"""
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'tools'),
+                str(Path(__file__).resolve().parents[1] / 'runtime')]
+import x2_model
+from x2_self import (MAX_CARD_BYTES, MAX_REPLAY_TURNS, SELF_RULES, Persona,
+                     RelationshipCard, SelfError, SelfRuntime)
+
+
+class FakeModel:
+    def __init__(self, reply='嗯，知道了。', error=None):
+        self.reply_text, self.error, self.messages = reply, error, []
+
+    def reply(self, messages):
+        self.messages.append(messages)
+        if self.error is not None:
+            raise self.error
+        return self.reply_text
+
+
+class SelfTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-test-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶，三姐。⚙️', encoding='utf-8')
+        (self.persona_dir / 'shuyao-self-statement.md').write_text('我不编经历。', encoding='utf-8')
+        self.model = FakeModel()
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def test_persona_and_rules_go_into_system_prompt(self):
+        self.runtime.say('在吗')
+        system = self.model.messages[0][0]
+        self.assertEqual(system['role'], 'system')
+        self.assertIn('林书瑶', system['content'])
+        self.assertIn('我不编经历', system['content'])
+        self.assertIn(SELF_RULES, system['content'])
+
+    def test_missing_persona_is_rejected(self):
+        empty = self.root / 'empty'
+        empty.mkdir()
+        with self.assertRaises(SelfError) as caught:
+            Persona(empty)
+        self.assertEqual(caught.exception.code, 'PERSONA_MISSING')
+
+    def test_card_is_bounded(self):
+        card = RelationshipCard()
+        with self.assertRaises(SelfError) as caught:
+            card.set('recent', ['很长的一句话' * 200])
+        self.assertEqual(caught.exception.code, 'CARD_TOO_LARGE')
+        self.assertLessEqual(len(card.render().encode('utf-8')), MAX_CARD_BYTES)
+
+    def test_card_change_appears_in_next_prompt(self):
+        self.runtime.set_card('address', '主人')
+        self.runtime.set_card('rules', ['我抱怨的时候先听一会儿'])
+        self.runtime.say('今天有点烦')
+        system = self.model.messages[0][0]['content']
+        self.assertIn('称呼：主人', system)
+        self.assertIn('- 我抱怨的时候先听一会儿', system)
+
+    def test_replay_is_bounded(self):
+        for index in range(MAX_REPLAY_TURNS + 3):
+            self.runtime.say('第%d轮' % index)
+        last = self.model.messages[-1]
+        user_turns = [m['content'] for m in last if m['role'] == 'user']
+        self.assertEqual(len(user_turns), MAX_REPLAY_TURNS + 1)  # 含本轮
+        self.assertEqual(user_turns[-1], '第%d轮' % (MAX_REPLAY_TURNS + 2))
+
+    def test_model_failure_keeps_history_unchanged(self):
+        self.model.error = x2_model.ModelError('MODEL_TRANSPORT_ERROR', 'unknown_outcome')
+        with self.assertRaises(x2_model.ModelError):
+            self.runtime.say('这句会失败')
+        self.assertEqual(self.runtime.turns, [])
+        self.assertFalse(self.runtime.turns_path.exists() and
+                         self.runtime.turns_path.read_text(encoding='utf-8').strip())
+
+    def test_history_survives_reopen(self):
+        self.runtime.say('我下周三面试')
+        again = SelfRuntime(FakeModel(), identifier='shuyao', root=self.root / 'store',
+                            persona_dir=self.persona_dir)
+        self.assertEqual(len(again.turns), 1)
+        self.assertEqual(again.turns[0]['user'], '我下周三面试')
+
+    def test_empty_text_is_rejected(self):
+        with self.assertRaises(SelfError) as caught:
+            self.runtime.say('   ')
+        self.assertEqual(caught.exception.code, 'TEXT_INVALID')
+
+
+if __name__ == '__main__':
+    unittest.main()
