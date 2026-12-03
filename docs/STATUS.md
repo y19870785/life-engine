@@ -63,7 +63,8 @@
 ## 主线切换（2026-12-04）
 
 主线回到**活人感**：让昨天发生的事改变书瑶今天的选择。设计基线见
-[ALIVENESS-MAINLINE](planning/ALIVENESS-MAINLINE-2026-12-04.md)。
+[ALIVENESS-MAINLINE](planning/ALIVENESS-MAINLINE-2026-12-04.md)（融合三份草案）。
+书瑶的人设由她自己输出，提示词见 [SHUYAO-SELF-PROFILE-PROMPT](prompts/SHUYAO-SELF-PROFILE-PROMPT.md)。
 角色卡线降级为"她会扮演"的能力，不再是项目主线；多卡切换暂不做。
 
 分片：S1 记忆与关系规则 → S2 她的一件小事 → S3 待分享与静默（先影子模式，不发送）。
