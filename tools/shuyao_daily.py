@@ -56,12 +56,15 @@ def main(argv=None):
     parser.add_argument('--rule-when', default='', help='规则的触发情境，例如「我抱怨时」')
     parser.add_argument('--rules', action='store_true', help='列出相处规则')
     parser.add_argument('--rule-expire', type=int, help='停用一条规则（按 id）')
+    parser.add_argument('--draft', action='store_true', help='判断现在值不值得开口（只出草稿，不发送）')
+    parser.add_argument('--drafts', action='store_true', help='看历史草稿与静默理由')
     parser.add_argument('--extract-apply', action='store_true', help='提取并写入关系卡（逐字校验，伪造的丢弃）')
     args = parser.parse_args(argv)
 
     needs_model = not (args.card_show or args.card_set or args.reset
                         or args.note_show or args.note or args.note_topic or args.note_question is not None
-                        or args.rules or args.rule or args.rule_expire is not None)
+                        or args.rules or args.rule or args.rule_expire is not None
+                        or args.drafts)
     try:
         runtime = SelfRuntime(build_model(args.config) if needs_model else None,
                               identifier=args.name, persona_dir=args.persona)
@@ -98,6 +101,23 @@ def main(argv=None):
         runtime.turns = []
         runtime.turns_path.write_text('', encoding='utf-8')
         print(json.dumps(dict(ok=True, code='HISTORY_CLEARED'), ensure_ascii=False))
+        return 0
+
+    if args.drafts:
+        for record in runtime.list_drafts():
+            print(json.dumps(record, ensure_ascii=False))
+        return 0
+    if args.draft:
+        try:
+            record = runtime.draft()
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        except x2_model.ModelError as error:
+            print(json.dumps(dict(ok=False, code=error.code,
+                                        stage=getattr(error, 'stage', '')), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, **record), ensure_ascii=False))
         return 0
 
     if args.rules:
@@ -153,7 +173,8 @@ def main(argv=None):
             print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
             return 1
         except x2_model.ModelError as error:
-            print(json.dumps(dict(ok=False, code=error.code, stage=error.stage), ensure_ascii=False))
+            print(json.dumps(dict(ok=False, code=error.code,
+                                        stage=getattr(error, 'stage', '')), ensure_ascii=False))
             return 1
         print(json.dumps(dict(ok=True, applied=args.extract_apply, **proposal), ensure_ascii=False))
         return 0
@@ -165,7 +186,8 @@ def main(argv=None):
             print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
             return 1
         except x2_model.ModelError as error:
-            print(json.dumps(dict(ok=False, code=error.code, stage=error.stage), ensure_ascii=False))
+            print(json.dumps(dict(ok=False, code=error.code,
+                                        stage=getattr(error, 'stage', '')), ensure_ascii=False))
             return 1
         print(reply)
         return 0

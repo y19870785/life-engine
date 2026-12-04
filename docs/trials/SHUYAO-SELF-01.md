@@ -45,6 +45,23 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系�
 - 写入后下次对话就能看到；`--card-show` 可核对
 - 撤回：`--card-set recent "[]"`（或对应字段），原始记录在 `facts.jsonl`
 
+## SY-4：有理由才开口（只出草稿，绝不发送）
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --draft    # 判断现在值不值得说
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --drafts   # 看历史判断
+```
+
+输出 0–2 条草稿，每条必须带：
+
+- `text`：她要说的话（≤60 字，口语）
+- `reason`：为什么是现在、为什么值得打断你
+- `kind`：`followup`（跟进） / `share`（分享） / `greeting`（问候）
+
+**没有值得说的就输出空数组**，并在 `silence` 写一句为什么不说。两条结果都算好结果。
+
+草稿只写本地 `drafts.jsonl`，**不会发送任何消息**；你看完自己决定要不要用。
+
 ## SY-5：相处规则（带情境、可覆盖）
 
 ```powershell
