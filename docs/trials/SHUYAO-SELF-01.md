@@ -45,6 +45,29 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系�
 - 写入后下次对话就能看到；`--card-show` 可核对
 - 撤回：`--card-set recent "[]"`（或对应字段），原始记录在 `facts.jsonl`
 
+## SY-6：接进 Hermes（默认 profile）
+
+已安装：`~/.hermes/plugins/life-engine-shuyao-self/`（全局插件，只对默认 profile 生效）。
+
+它做什么：每轮把她的**聊天人设 + 关系卡 + 规则 + 笔记**注入提示（约 1.1KB），
+`SOUL.md` 仍由 Hermes 自己加载，不重复注入。状态从 `~/.life-engine-x2` 读，
+WSL 里是指向 Windows 目录的软链：`~/.life-engine-x2 -> /mnt/c/Users/hechao/.life-engine-x2`。
+
+**还没生效**：网关自 2026-12-01 起没有重启，插件要等下一次重启才会加载。重启是硬边界，
+需要你明确同意后才做：
+
+```bash
+systemctl --user restart hermes-gateway.service
+```
+
+验证方式（重启后）：在 Hermes 里问她"我们现在是什么关系"或"你还记得我最近在忙什么"，
+回答里应体现关系卡/笔记内容，而不是泛泛而谈。
+
+已验证的部分：插件在真实 Hermes 环境里 `is_default_profile()` 为真、`rewrite` 能注入、
+`momo` profile 被跳过、状态文件缺失时返回 None 不打断对话。
+
+**不能证明**：重启后的真实对话效果、注入是否与 SOUL 冲突、长期 token 影响。
+
 ## SY-4：有理由才开口（只出草稿，绝不发送）
 
 ```powershell

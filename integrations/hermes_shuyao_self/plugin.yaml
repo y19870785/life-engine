@@ -1,0 +1,3 @@
+name: life-engine-shuyao-self
+version: "0.1.0"
+description: Inject Shuyao's persona, relationship card, rules and notebook into the default profile's turns (read-only)
