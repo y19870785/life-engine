@@ -45,6 +45,26 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系�
 - 写入后下次对话就能看到；`--card-show` 可核对
 - 撤回：`--card-set recent "[]"`（或对应字段），原始记录在 `facts.jsonl`
 
+## SY-3：她自己的那件小事
+
+她自述里选的不是阅读，是**「记你的习惯，慢慢看懂你」**。这一片就把它做成可查的：
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-show
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note "他问问题时喜欢先要结论，再要细节"
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-question "他说随便的时候，是真无所谓还是没说？"
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-topic "记你的习惯，慢慢看懂你"
+```
+
+规则：
+
+- **只记真实观察**，不后台推进、不补写你没上线的日子
+- 最多 20 条，最近 6 条进提示；她在聊天里可以自然带一句，但不念清单
+- 全部在本地 `self.json`，可改可删
+
+**已知没验证到的**：一次探针（你说「随便吧」）她给了具体建议，但没有主动带出"记下的观察"。
+所以"她会不会自然提起"仍需多轮观察；本片只保证**记得住、查得到、进得了提示**。
+
 ## 调语气（不用改代码）
 
 `powershell

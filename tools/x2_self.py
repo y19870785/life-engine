@@ -22,7 +22,8 @@ SELF_RULES = (
     '1. 正常聊天，别主动聊“真假/设定/扮演”；被直接问时一句话说明，然后回到话题。\n'
     '2. 不知道就轻一点说，给个下文（去查、或反问），别把话顶回去。\n'
     '3. 语气松快、口语，两三句就好；他来找你时可以热络——“不吵你”指你不主动打扰他。\n'
-    '4. 可以自嘲、讲自己的小糗事；但不要编“我们上次一起做过什么”，也不要把没把握的'
+    '4. 上面「她自己的小事」是她在记的东西，合适时可以自然带一句，不要念清单。\n'
+    '5. 可以自嘲、讲自己的小糗事；但不要编“我们上次一起做过什么”，也不要把没把握的'
     '外部事实（日期、行情、数据、别人说过的话）当成真的说——不确定就说“这个得查/我记不准”。'
 )
 
@@ -63,6 +64,58 @@ def _extract_items(data, key, user_turns):
         if text not in picked:
             picked.append(text)
     return picked, rejected
+
+
+MAX_NOTES = 20
+MAX_NOTE_BYTES = 200
+DEFAULT_TOPIC = '记你的习惯，慢慢看懂你'
+
+
+class Notebook:
+    """她自己的小事：一个观察主题 + 真实记下的条目 + 还没想通的问题。"""
+
+    def __init__(self, values=None):
+        values = values or {}
+        self.topic = str(values.get('topic') or DEFAULT_TOPIC).strip()
+        self.entries = [str(item) for item in (values.get('entries') or [])][-MAX_NOTES:]
+        self.open_question = str(values.get('open_question') or '').strip()
+        self.validate()
+
+    def validate(self):
+        if not self.topic or len(_utf8(self.topic)) > 120:
+            raise SelfError('NOTE_TOPIC_INVALID')
+        if len(_utf8(self.open_question)) > MAX_NOTE_BYTES * 2:
+            raise SelfError('NOTE_QUESTION_TOO_LARGE')
+        for entry in self.entries:
+            if not entry or len(_utf8(entry)) > MAX_NOTE_BYTES:
+                raise SelfError('NOTE_ENTRY_INVALID')
+
+    def add(self, text):
+        text = _bounded(text, MAX_NOTE_BYTES, 'NOTE_ENTRY_INVALID')
+        if text in self.entries:
+            return
+        self.entries = (self.entries + [text])[-MAX_NOTES:]
+        self.validate()
+
+    def set_topic(self, text):
+        self.topic = _bounded(text, 120, 'NOTE_TOPIC_INVALID')
+
+    def set_open_question(self, text):
+        self.open_question = str(text or '').strip()
+        self.validate()
+
+    def render(self):
+        lines = ['【她自己的小事】', '她正在做：' + self.topic]
+        if self.entries:
+            lines.append('她记下的：')
+            lines.extend('- ' + entry for entry in self.entries[-6:])
+        if self.open_question:
+            lines.append('还没想通：' + self.open_question)
+        return '\n'.join(lines)
+
+    def to_dict(self):
+        return dict(topic=self.topic, entries=list(self.entries),
+                    open_question=self.open_question)
 
 class SelfError(Exception):
     def __init__(self, code, stage='self'):
@@ -178,6 +231,7 @@ class SelfRuntime:
         if self.state_path.is_file():
             state = json.loads(self.state_path.read_text(encoding='utf-8'))
         self.card = RelationshipCard(state.get('card') or {})
+        self.notebook = Notebook(state.get('notebook') or {})
         self.turns = self._read_turns()
 
     def _read_turns(self):
@@ -196,18 +250,31 @@ class SelfRuntime:
         return turns[-MAX_HISTORY_RECORDS:]
 
     def save(self):
-        payload = dict(version=1, card=self.card.to_dict(),
+        payload = dict(version=1, card=self.card.to_dict(), notebook=self.notebook.to_dict(),
                        updated_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
         temporary = self.state_path.with_suffix('.tmp')
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
         temporary.replace(self.state_path)
+
+    def add_note(self, text):
+        self.notebook.add(text)
+        self.save()
+
+    def set_topic(self, text):
+        self.notebook.set_topic(text)
+        self.save()
+
+    def set_open_question(self, text):
+        self.notebook.set_open_question(text)
+        self.save()
 
     def set_card(self, field, value):
         self.card.set(field, value)
         self.save()
 
     def messages(self, text):
-        system = [self.persona.text, '', self.card.render(), '', SELF_RULES]
+        system = [self.persona.text, '', self.card.render(), '',
+                  self.notebook.render(), '', SELF_RULES]
         messages = [{'role': 'system', 'content': '\n'.join(system)}]
         for turn in self.turns[-MAX_REPLAY_TURNS:]:
             messages.append({'role': 'user', 'content': turn['user']})
