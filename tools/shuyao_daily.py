@@ -48,10 +48,15 @@ def main(argv=None):
     parser.add_argument('--card-set', nargs=2, metavar=('FIELD', 'JSON'), help='改关系卡字段')
     parser.add_argument('--reset', action='store_true', help='清空对话历史（关系卡保留）')
     parser.add_argument('--extract', action='store_true', help='提取候选记忆（只显示，不写入）')
+    parser.add_argument('--note', help='记一条观察（她自己的小事）')
+    parser.add_argument('--note-topic', help='改她的观察主题')
+    parser.add_argument('--note-question', help='记下她还没想通的问题')
+    parser.add_argument('--note-show', action='store_true', help='显示她自己的小事')
     parser.add_argument('--extract-apply', action='store_true', help='提取并写入关系卡（逐字校验，伪造的丢弃）')
     args = parser.parse_args(argv)
 
-    needs_model = not (args.card_show or args.card_set or args.reset)
+    needs_model = not (args.card_show or args.card_set or args.reset
+                        or args.note_show or args.note or args.note_topic or args.note_question is not None)
     try:
         runtime = SelfRuntime(build_model(args.config) if needs_model else None,
                               identifier=args.name, persona_dir=args.persona)
@@ -88,6 +93,30 @@ def main(argv=None):
         runtime.turns = []
         runtime.turns_path.write_text('', encoding='utf-8')
         print(json.dumps(dict(ok=True, code='HISTORY_CLEARED'), ensure_ascii=False))
+        return 0
+
+    if args.note_show:
+        print(runtime.notebook.render())
+        return 0
+    if args.note_topic:
+        try:
+            runtime.set_topic(args.note_topic)
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, topic=runtime.notebook.topic), ensure_ascii=False))
+        return 0
+    if args.note:
+        try:
+            runtime.add_note(args.note)
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, entries=len(runtime.notebook.entries)), ensure_ascii=False))
+        return 0
+    if args.note_question is not None:
+        runtime.set_open_question(args.note_question)
+        print(json.dumps(dict(ok=True, open_question=runtime.notebook.open_question), ensure_ascii=False))
         return 0
 
     if args.extract or args.extract_apply:

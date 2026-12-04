@@ -8,7 +8,7 @@ import unittest
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'tools'),
                 str(Path(__file__).resolve().parents[1] / 'runtime')]
 import x2_model
-from x2_self import (MAX_CARD_BYTES, MAX_REPLAY_TURNS, SELF_RULES, Persona,
+from x2_self import (MAX_CARD_BYTES, MAX_NOTES, MAX_REPLAY_TURNS, SELF_RULES, Persona,
                      RelationshipCard, SelfError, SelfRuntime)
 
 
@@ -147,6 +147,45 @@ class ExtractTests(unittest.TestCase):
         with self.assertRaises(SelfError) as caught:
             self.runtime.extract()
         self.assertEqual(caught.exception.code, 'NOTHING_TO_EXTRACT')
+
+
+class NotebookTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-note-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶。', encoding='utf-8')
+        self.model = FakeModel('嗯。')
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def test_default_topic_comes_from_her_own_choice(self):
+        self.assertIn('慢慢看懂你', self.runtime.notebook.topic)
+
+    def test_note_persists_and_enters_prompt(self):
+        self.runtime.add_note('他累的时候话会变少')
+        self.runtime.set_open_question('他嘴上说没事的时候，是真没事还是不想说？')
+        fresh = FakeModel('嗯。')
+        again = SelfRuntime(fresh, identifier='shuyao', root=self.root / 'store',
+                            persona_dir=self.persona_dir)
+        self.assertEqual(again.notebook.entries, ['他累的时候话会变少'])
+        again.say('今天有点累')
+        system = fresh.messages[-1][0]['content']
+        self.assertIn('他累的时候话会变少', system)
+        self.assertIn('还没想通', system)
+
+    def test_duplicate_note_is_ignored(self):
+        self.runtime.add_note('他喜欢先说结论')
+        self.runtime.add_note('他喜欢先说结论')
+        self.assertEqual(self.runtime.notebook.entries, ['他喜欢先说结论'])
+
+    def test_notes_are_capped(self):
+        for index in range(MAX_NOTES + 5):
+            self.runtime.add_note('观察 %d' % index)
+        self.assertEqual(len(self.runtime.notebook.entries), MAX_NOTES)
+        self.assertIn('观察 %d' % (MAX_NOTES + 4), self.runtime.notebook.entries)
+        self.assertNotIn('观察 0', self.runtime.notebook.entries)
 
 
 if __name__ == '__main__':
