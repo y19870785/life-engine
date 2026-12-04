@@ -117,6 +117,93 @@ class Notebook:
         return dict(topic=self.topic, entries=list(self.entries),
                     open_question=self.open_question)
 
+
+MAX_RULES = 12
+MAX_RULE_BYTES = 160
+RULE_STATUSES = ('active', 'tentative', 'expired')
+
+
+class Rulebook:
+    """相处规则：带触发情境、来源、覆盖关系；不做亲密度打分。"""
+
+    def __init__(self, values=None):
+        values = values or {}
+        self.rules = []
+        self.next = 1
+        for item in values.get('rules') or []:
+            rule = self._clean(item)
+            if rule:
+                self.rules.append(rule)
+        self.next = max([self.next] + [rule['id'] + 1 for rule in self.rules])
+
+    def _clean(self, item):
+        if not isinstance(item, dict):
+            return None
+        try:
+            rule_id = int(item.get('id') or 0)
+        except (TypeError, ValueError):
+            return None
+        text = str(item.get('text') or '').strip()
+        if rule_id <= 0 or not text or len(_utf8(text)) > MAX_RULE_BYTES:
+            return None
+        status = str(item.get('status') or 'active')
+        if status not in RULE_STATUSES:
+            status = 'active'
+        return dict(id=rule_id, when=str(item.get('when') or '').strip(), text=text,
+                    source=str(item.get('source') or '').strip(), status=status,
+                    at=str(item.get('at') or '').strip())
+
+    def add(self, when, text, source='', status='active'):
+        text = _bounded(text, MAX_RULE_BYTES, 'RULE_INVALID')
+        when = str(when or '').strip()
+        if len(_utf8(when)) > 60:
+            raise SelfError('RULE_WHEN_TOO_LARGE')
+        for rule in self.rules:
+            if rule['status'] != 'expired' and rule['text'] == text and rule['when'] == when:
+                return rule
+        rule = dict(id=self.next, when=when, text=text, source=source,
+                    status=status, at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        self.next += 1
+        self.rules.append(rule)
+        self.rules = self.rules[-MAX_RULES:] if len(self.rules) > MAX_RULES else self.rules
+        return rule
+
+    def override(self, rule_id, text=None, when=None):
+        target = self.find(rule_id)
+        if target is None:
+            raise SelfError('RULE_NOT_FOUND')
+        target['status'] = 'expired'
+        return self.add(target['when'] if when is None else when,
+                        text or target['text'], source='override')
+
+    def expire(self, rule_id):
+        target = self.find(rule_id)
+        if target is None:
+            raise SelfError('RULE_NOT_FOUND')
+        target['status'] = 'expired'
+
+    def find(self, rule_id):
+        for rule in self.rules:
+            if rule['id'] == rule_id:
+                return rule
+        return None
+
+    def active(self):
+        return [rule for rule in self.rules if rule['status'] != 'expired']
+
+    def render(self):
+        lines = ['【相处规则】（此刻生效的，按情境用，不要念）']
+        for rule in self.active():
+            prefix = ('当' + rule['when'] + '：') if rule['when'] else ''
+            note = '（暂定）' if rule['status'] == 'tentative' else ''
+            lines.append('- ' + prefix + rule['text'] + note)
+        if len(lines) == 1:
+            lines.append('- （还没有）')
+        return '\n'.join(lines)
+
+    def to_dict(self):
+        return dict(rules=list(self.rules), next=self.next)
+
 class SelfError(Exception):
     def __init__(self, code, stage='self'):
         super().__init__(code)
@@ -232,7 +319,14 @@ class SelfRuntime:
             state = json.loads(self.state_path.read_text(encoding='utf-8'))
         self.card = RelationshipCard(state.get('card') or {})
         self.notebook = Notebook(state.get('notebook') or {})
+        self.rulebook = Rulebook(state.get('rulebook') or {})
         self.turns = self._read_turns()
+        if self.card.rules:
+            # 旧数据迁移：卡里的扁平规则并入规则簿，来源标 card。
+            for text in self.card.rules:
+                self.rulebook.add('', text, source='card')
+            self.card.rules = []
+            self.save()
 
     def _read_turns(self):
         turns = []
@@ -251,10 +345,25 @@ class SelfRuntime:
 
     def save(self):
         payload = dict(version=1, card=self.card.to_dict(), notebook=self.notebook.to_dict(),
+                       rulebook=self.rulebook.to_dict(),
                        updated_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
         temporary = self.state_path.with_suffix('.tmp')
         temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
         temporary.replace(self.state_path)
+
+    def add_rule(self, when, text):
+        rule = self.rulebook.add(when, text, source='user')
+        self.save()
+        return rule
+
+    def override_rule(self, rule_id, text=None):
+        rule = self.rulebook.override(rule_id, text)
+        self.save()
+        return rule
+
+    def expire_rule(self, rule_id):
+        self.rulebook.expire(rule_id)
+        self.save()
 
     def add_note(self, text):
         self.notebook.add(text)
@@ -274,7 +383,7 @@ class SelfRuntime:
 
     def messages(self, text):
         system = [self.persona.text, '', self.card.render(), '',
-                  self.notebook.render(), '', SELF_RULES]
+                  self.rulebook.render(), '', self.notebook.render(), '', SELF_RULES]
         messages = [{'role': 'system', 'content': '\n'.join(system)}]
         for turn in self.turns[-MAX_REPLAY_TURNS:]:
             messages.append({'role': 'user', 'content': turn['user']})
@@ -339,7 +448,8 @@ class SelfRuntime:
     def apply(self, proposal):
         self._merge_card('recent', proposal.get('facts') or [])
         self._merge_card('open_loops', proposal.get('open_loops') or [])
-        self._merge_card('rules', proposal.get('preferences') or [])
+        for text in proposal.get('preferences') or []:
+            self.rulebook.add('', text, source='原话')
         self.save()
         path = self.root / 'facts.jsonl'
         with path.open('a', encoding='utf-8') as handle:

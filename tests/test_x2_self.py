@@ -9,6 +9,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'tools'),
                 str(Path(__file__).resolve().parents[1] / 'runtime')]
 import x2_model
 from x2_self import (MAX_CARD_BYTES, MAX_NOTES, MAX_REPLAY_TURNS, SELF_RULES, Persona,
+                     Rulebook,
                      RelationshipCard, SelfError, SelfRuntime)
 
 
@@ -186,6 +187,46 @@ class NotebookTests(unittest.TestCase):
         self.assertEqual(len(self.runtime.notebook.entries), MAX_NOTES)
         self.assertIn('观察 %d' % (MAX_NOTES + 4), self.runtime.notebook.entries)
         self.assertNotIn('观察 0', self.runtime.notebook.entries)
+
+
+class RulebookTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-rule-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶。', encoding='utf-8')
+        self.model = FakeModel('嗯。')
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def test_rule_renders_with_context(self):
+        self.runtime.add_rule('我抱怨时', '先听完再给方案')
+        self.assertIn('当我抱怨时：先听完再给方案', self.runtime.rulebook.render())
+        self.runtime.say('今天真烦')
+        self.assertIn('先听完再给方案', self.model.messages[-1][0]['content'])
+
+    def test_override_expires_old_rule(self):
+        rule = self.runtime.add_rule('我抱怨时', '先听完再给方案')
+        self.runtime.override_rule(rule['id'], '这次先给办法')
+        statuses = {r['id']: r['status'] for r in self.runtime.rulebook.rules}
+        self.assertEqual(statuses[rule['id']], 'expired')
+        self.assertIn('这次先给办法', self.runtime.rulebook.render())
+        self.assertNotIn('先听完再给方案', self.runtime.rulebook.render())
+
+    def test_legacy_card_rules_are_migrated(self):
+        self.runtime.card.set('rules', ['做不到就说做不到'])
+        self.runtime.save()
+        again = SelfRuntime(FakeModel(), identifier='shuyao', root=self.root / 'store',
+                            persona_dir=self.persona_dir)
+        self.assertEqual(again.card.rules, [])
+        self.assertIn('做不到就说做不到', [r['text'] for r in again.rulebook.rules])
+
+    def test_preferences_from_extraction_become_rules(self):
+        self.runtime.say('我烦的时候你先听我说，别急着给方案')
+        self.model.reply_text = '{"facts":[],"open_loops":[],"preferences":["先听我说"]}'
+        self.runtime.extract(apply=True)
+        self.assertIn('先听我说', [r['text'] for r in self.runtime.rulebook.active()])
 
 
 if __name__ == '__main__':
