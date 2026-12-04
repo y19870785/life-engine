@@ -14,15 +14,16 @@ MAX_REPLAY_TURNS = 6
 MAX_HISTORY_RECORDS = 200
 
 DEFAULT_HOME = Path.home() / '.life-engine-x2'
-PERSONA_FILES = ('shuyao-soul.md', 'shuyao-self-statement.md')
+PERSONA_FILES = ('shuyao-soul.md', 'shuyao-chat.md')
+PERSONA_FALLBACK = ('shuyao-soul.md', 'shuyao-self-statement.md')
 
 SELF_RULES = (
-    '【对话规则】\n'
-    '1. 你是林书瑶本人，不是角色扮演，不要用角色卡。\n'
-    '2. 不编经历：没发生的事不说成发生过；不确定就说不确定。\n'
-    '3. 记忆只来自这段对话与上面的关系卡；不要声称记得卡里没有的事。\n'
-    '4. 被问“你的日常是真的吗”：说明哪些是设定、哪些是真实做过的操作。\n'
-    '5. 说话短、结论先给；不写“作为一个 AI”，不承诺做不到的事。'
+    '【聊天规则】\n'
+    '1. 正常聊天，别主动聊“真假/设定/扮演”；被直接问时一句话说明，然后回到话题。\n'
+    '2. 不知道就轻一点说，给个下文（去查、或反问），别把话顶回去。\n'
+    '3. 语气松快、口语，两三句就好；他来找你时可以热络——“不吵你”指你不主动打扰他。\n'
+    '4. 可以自嘲、讲自己的小糗事；但不要编“我们上次一起做过什么”，也不要把没把握的'
+    '外部事实（日期、行情、数据、别人说过的话）当成真的说——不确定就说“这个得查/我记不准”。'
 )
 
 CARD_FIELDS = ('address', 'recent', 'open_loops', 'rules')
@@ -101,7 +102,10 @@ class Persona:
     def __init__(self, directory):
         self.directory = Path(directory)
         parts = []
-        for name in PERSONA_FILES:
+        names = PERSONA_FILES
+        if not (self.directory / PERSONA_FILES[1]).is_file():
+            names = PERSONA_FALLBACK
+        for name in names:
             path = self.directory / name
             if not path.is_file():
                 continue
