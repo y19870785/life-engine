@@ -1,5 +1,6 @@
 """书瑶本人模式：人设、关系卡、最近几轮的顺序与上限。"""
 from pathlib import Path
+import json
 import shutil
 import sys
 import tempfile
@@ -227,6 +228,56 @@ class RulebookTests(unittest.TestCase):
         self.model.reply_text = '{"facts":[],"open_loops":[],"preferences":["先听我说"]}'
         self.runtime.extract(apply=True)
         self.assertIn('先听我说', [r['text'] for r in self.runtime.rulebook.active()])
+
+
+class DraftTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-draft-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶。', encoding='utf-8')
+        self.model = FakeModel('嗯。')
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def test_draft_is_recorded_with_reason(self):
+        self.runtime.add_note('他周五有展示')
+        self.model.reply_text = json.dumps({'drafts': [
+            {'text': '周五那个展示，紧张吗？', 'reason': '明天就是了，他上次提过', 'kind': 'followup'}],
+            'silence': ''}, ensure_ascii=False)
+        record = self.runtime.draft()
+        self.assertEqual(record['drafts'][0]['text'], '周五那个展示，紧张吗？')
+        self.assertEqual(record['drafts'][0]['reason'], '明天就是了，他上次提过')
+        self.assertEqual(self.runtime.list_drafts()[0]['drafts'][0]['kind'], 'followup')
+        self.assertEqual(self.runtime.turns, [])
+
+    def test_silence_is_a_valid_outcome(self):
+        self.model.reply_text = json.dumps({'drafts': [], 'silence': '他刚聊完，没必要再打扰'},
+                                           ensure_ascii=False)
+        record = self.runtime.draft()
+        self.assertEqual(record['drafts'], [])
+        self.assertIn('没必要再打扰', record['silence'])
+
+    def test_invalid_draft_is_rejected(self):
+        self.model.reply_text = '不是 JSON'
+        with self.assertRaises(SelfError) as caught:
+            self.runtime.draft()
+        self.assertEqual(caught.exception.code, 'DRAFT_INVALID')
+
+    def test_extra_drafts_are_truncated(self):
+        items = [{'text': '第%d条' % index, 'reason': '理由%d' % index, 'kind': 'share'}
+                 for index in range(3)]
+        self.model.reply_text = json.dumps({'drafts': items}, ensure_ascii=False)
+        record = self.runtime.draft()
+        self.assertEqual(len(record['drafts']), 2)
+
+    def test_missing_reason_is_rejected(self):
+        self.model.reply_text = json.dumps({'drafts': [{'text': '在吗', 'kind': 'greeting'}]},
+                                           ensure_ascii=False)
+        with self.assertRaises(SelfError) as caught:
+            self.runtime.draft()
+        self.assertEqual(caught.exception.code, 'DRAFT_INVALID')
 
 
 if __name__ == '__main__':

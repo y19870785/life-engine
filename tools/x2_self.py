@@ -66,6 +66,45 @@ def _extract_items(data, key, user_turns):
     return picked, rejected
 
 
+
+MAX_DRAFTS = 2
+DRAFT_TEXT_BYTES = 160
+DRAFT_REASON_BYTES = 200
+DRAFT_KINDS = ('followup', 'share', 'greeting')
+
+DRAFT_PROMPT = (
+    '你是林书瑶本人。根据给你的状态，判断“现在有没有值得主动对主人说的话”。\n'
+    '输出严格 JSON：{"drafts":[{"text":"...","reason":"...","kind":"followup|share|greeting"}],'
+    '"silence":"..."}\n'
+    '规则：\n'
+    '- 最多 2 条；没有值得说的就输出空数组，并在 silence 里写一句为什么不说。\n'
+    '- 每条必须写 reason：为什么是现在、为什么值得打断他。\n'
+    '- 不要编没有依据的事；不要说“该发消息了”这类系统话术。\n'
+    '- text 不超过 60 字，口语，像平时说话。'
+)
+
+
+def _clean_drafts(data):
+    raw = data.get('drafts')
+    if not isinstance(raw, list):
+        raise SelfError('DRAFT_INVALID')
+    drafts = []
+    for item in raw[:MAX_DRAFTS]:
+        if not isinstance(item, dict):
+            raise SelfError('DRAFT_INVALID')
+        text = str(item.get('text') or '').strip()
+        reason = str(item.get('reason') or '').strip()
+        kind = str(item.get('kind') or '')
+        if not text or not reason or kind not in DRAFT_KINDS:
+            raise SelfError('DRAFT_INVALID')
+        if len(_utf8(text)) > DRAFT_TEXT_BYTES or len(_utf8(reason)) > DRAFT_REASON_BYTES:
+            raise SelfError('DRAFT_INVALID')
+        drafts.append(dict(text=text, reason=reason, kind=kind))
+    silence = str(data.get('silence') or '').strip()
+    if len(_utf8(silence)) > DRAFT_REASON_BYTES:
+        raise SelfError('DRAFT_INVALID')
+    return drafts, silence
+
 MAX_NOTES = 20
 MAX_NOTE_BYTES = 200
 DEFAULT_TOPIC = '记你的习惯，慢慢看懂你'
@@ -460,6 +499,47 @@ class SelfRuntime:
                                                  at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())),
                                             ensure_ascii=False) + '\n')
         return self.card.to_dict()
+
+    @property
+    def drafts_path(self):
+        return self.root / 'drafts.jsonl'
+
+    def draft(self):
+        # 判断现在值不值得开口：产出草稿与理由，绝不发送。
+        now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        recent = [dict(user=t['user'], assistant=t['assistant'])
+                  for t in self.turns[-MAX_REPLAY_TURNS:]]
+        payload = dict(now=now, card=self.card.to_dict(), rules=self.rulebook.to_dict(),
+                       notebook=self.notebook.to_dict(), recent=recent)
+        messages = [{'role': 'system', 'content': DRAFT_PROMPT},
+                    {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}]
+        raw = self.model.reply(messages)
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            raise SelfError('DRAFT_INVALID')
+        if not isinstance(data, dict):
+            raise SelfError('DRAFT_INVALID')
+        drafts, silence = _clean_drafts(data)
+        record = dict(at=now, drafts=drafts, silence=silence)
+        with self.drafts_path.open('a', encoding='utf-8') as handle:
+            handle.write(json.dumps(record, ensure_ascii=False) + '\n')
+        return record
+
+    def list_drafts(self, limit=10):
+        records = []
+        if self.drafts_path.is_file():
+            for line in self.drafts_path.read_text(encoding='utf-8').splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(item, dict):
+                    records.append(item)
+        return records[-limit:]
 
     def view(self):
         return dict(identifier=self.identifier, card=self.card.to_dict(),
