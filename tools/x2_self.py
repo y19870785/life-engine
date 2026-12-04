@@ -29,6 +29,41 @@ SELF_RULES = (
 CARD_FIELDS = ('address', 'recent', 'open_loops', 'rules')
 
 
+
+EXTRACT_PROMPT = (
+    '你是一个保守的信息提取器。只从「用户说过的话」里挑出值得记住的原句，不要改写、不要总结。\\n'
+    '输出严格 JSON：{"facts": [...], "open_loops": [...], "preferences": [...]}，没有就空数组。\\n'
+    '- facts：用户陈述的事实（近况、安排、身体状况等）\\n'
+    '- open_loops：用户提到但没结束的事（待办、约定、等待结果）\\n'
+    '- preferences：用户对相处方式的要求（怎么安慰、什么时候别打扰）\\n'
+    '每条必须是用户原话里的**逐字子串**（可截取，不可改写），不超过 60 字。最多各 3 条。'
+)
+
+MAX_EXTRACT_TURNS = 20
+MAX_EXTRACT_ITEMS = 3
+MAX_FACT_BYTES = 120
+
+
+def _extract_items(data, key, user_turns):
+    items = data.get(key) or []
+    if not isinstance(items, list):
+        raise SelfError('EXTRACT_INVALID')
+    picked, rejected = [], 0
+    for item in items[:MAX_EXTRACT_ITEMS]:
+        if type(item) is not str:
+            rejected += 1
+            continue
+        text = item.strip()
+        if not text or len(_utf8(text)) > MAX_FACT_BYTES:
+            rejected += 1
+            continue
+        if not any(text in turn for turn in user_turns):
+            rejected += 1
+            continue
+        if text not in picked:
+            picked.append(text)
+    return picked, rejected
+
 class SelfError(Exception):
     def __init__(self, code, stage='self'):
         super().__init__(code)
@@ -191,6 +226,63 @@ class SelfRuntime:
         self.turns.append(record)
         self.turns = self.turns[-MAX_HISTORY_RECORDS:]
         return reply
+
+    def extract(self, apply=False):
+        """会话末提取：只接受用户原话里的逐字子串，否则丢弃。"""
+        turns = self.turns[-MAX_EXTRACT_TURNS:]
+        if not turns:
+            raise SelfError('NOTHING_TO_EXTRACT')
+        user_turns = [turn['user'] for turn in turns]
+        messages = [
+            {'role': 'system', 'content': EXTRACT_PROMPT},
+            {'role': 'user', 'content': json.dumps(user_turns, ensure_ascii=False)},
+        ]
+        raw = self.model.reply(messages)
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            raise SelfError('EXTRACT_INVALID')
+        if not isinstance(data, dict):
+            raise SelfError('EXTRACT_INVALID')
+        proposal, rejected = {}, 0
+        for key in ('facts', 'open_loops', 'preferences'):
+            picked, dropped = _extract_items(data, key, user_turns)
+            proposal[key] = picked
+            rejected += dropped
+        proposal['rejected'] = rejected
+        if apply:
+            self.apply(proposal)
+        return proposal
+
+    def _merge_card(self, field, items):
+        current = list(getattr(self.card, field))
+        seen, merged = set(), []
+        for item in current + [str(item).strip() for item in items if str(item).strip()]:
+            if item not in seen:
+                seen.add(item)
+                merged.append(item)
+        while merged:
+            try:
+                self.card.set(field, merged[-8:])
+                return
+            except SelfError:
+                merged.pop(0)
+        self.card.set(field, [])
+
+    def apply(self, proposal):
+        self._merge_card('recent', proposal.get('facts') or [])
+        self._merge_card('open_loops', proposal.get('open_loops') or [])
+        self._merge_card('rules', proposal.get('preferences') or [])
+        self.save()
+        path = self.root / 'facts.jsonl'
+        with path.open('a', encoding='utf-8') as handle:
+            for kind, key in (('fact', 'facts'), ('open_loop', 'open_loops'),
+                              ('preference', 'preferences')):
+                for text in proposal.get(key) or []:
+                    handle.write(json.dumps(dict(kind=kind, text=text,
+                                                 at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())),
+                                            ensure_ascii=False) + '\n')
+        return self.card.to_dict()
 
     def view(self):
         return dict(identifier=self.identifier, card=self.card.to_dict(),

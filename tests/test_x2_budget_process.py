@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 WORKER = '''
-import json, sys
+import json, sys, time
 sys.path[:0] = [sys.argv[1] + '/tools', sys.argv[1] + '/runtime']
 import x2_model
 config = x2_model.ModelConfig(json.loads(sys.argv[2]))
@@ -19,7 +19,10 @@ done = 0
 while True:
     try:
         ledger.reserve(1)
-    except x2_model.ModelError:
+    except x2_model.ModelError as exc:
+        if exc.code == 'MODEL_LEDGER_BUSY':
+            time.sleep(0.05)
+            continue
         break
     done += 1
 print(done)

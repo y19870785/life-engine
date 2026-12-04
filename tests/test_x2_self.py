@@ -106,5 +106,48 @@ class SelfTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'TEXT_INVALID')
 
 
+class ExtractTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-extract-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶。', encoding='utf-8')
+        self.model = FakeModel('嗯。')
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def test_verbatim_fact_is_applied_and_visible(self):
+        self.runtime.say('我下周三有面试，有点烦。周五要给妈打电话')
+        self.model.reply_text = ('{"facts":["我下周三有面试"],"open_loops":["周五要给妈打电话"],'
+                                 '"preferences":[]}')
+        proposal = self.runtime.extract(apply=True)
+        self.assertEqual(proposal['facts'], ['我下周三有面试'])
+        self.assertIn('我下周三有面试', self.runtime.card.recent)
+        self.assertIn('周五要给妈打电话', self.runtime.card.open_loops)
+        self.model.reply_text = '好。'
+        self.runtime.say('我最近有什么事')
+        self.assertIn('下周三有面试', self.model.messages[-1][0]['content'])
+
+    def test_fabricated_text_is_dropped(self):
+        self.runtime.say('我下周三有面试')
+        self.model.reply_text = '{"facts":["下周三要去东京"],"open_loops":[],"preferences":[]}'
+        proposal = self.runtime.extract(apply=False)
+        self.assertEqual(proposal['facts'], [])
+        self.assertEqual(proposal['rejected'], 1)
+
+    def test_invalid_json_is_rejected(self):
+        self.runtime.say('随便说一句')
+        self.model.reply_text = '不是 JSON'
+        with self.assertRaises(SelfError) as caught:
+            self.runtime.extract()
+        self.assertEqual(caught.exception.code, 'EXTRACT_INVALID')
+
+    def test_nothing_to_extract(self):
+        with self.assertRaises(SelfError) as caught:
+            self.runtime.extract()
+        self.assertEqual(caught.exception.code, 'NOTHING_TO_EXTRACT')
+
+
 if __name__ == '__main__':
     unittest.main()
