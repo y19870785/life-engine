@@ -21,7 +21,7 @@
    py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --card-show
    ```
    应看到「我最近：- 下周三有面试」。
-3. **聊一句**（需要 `X2_MODEL_API_KEY`）：
+3. **聊一句**（终端里会提示粘贴 Key，输入不显示、不落盘；也可先设 `X2_MODEL_API_KEY`）：
    ```
    py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --say "我下周三有面试，有点烦"
    ```
