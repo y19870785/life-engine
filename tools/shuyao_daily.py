@@ -8,6 +8,7 @@
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -17,8 +18,22 @@ from experience_x2 import DEFAULT_CONFIG, DEFAULT_HOME
 from x2_self import SelfError, SelfRuntime
 
 
+def ensure_credential(credential_ref):
+    """密钥只放进程环境；终端里交互时提示粘贴，不落盘、不回显。"""
+    name = credential_ref.split(':', 1)[1] if ':' in credential_ref else ''
+    if not name or os.environ.get(name):
+        return
+    if not sys.stdin.isatty():
+        return
+    import getpass
+    key = getpass.getpass('粘贴 API Key（输入不显示）: ').strip()
+    if key:
+        os.environ[name] = key
+
+
 def build_model(config_path):
     config = x2_model.ModelConfig.load(config_path)
+    ensure_credential(config.credential_ref)
     ledger = x2_model.Ledger(DEFAULT_HOME / 'ledger' / (config.authorization_id + '.json'), config)
     return x2_model.ModelClient(config, ledger)
 
