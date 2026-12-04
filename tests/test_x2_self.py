@@ -43,6 +43,18 @@ class SelfTests(unittest.TestCase):
         self.assertIn('我不编经历', system['content'])
         self.assertIn(SELF_RULES, system['content'])
 
+    def test_rules_are_situational_not_lecturing(self):
+        self.assertIn('别主动聊', SELF_RULES)
+        self.assertIn('不吵你', SELF_RULES)
+        self.assertIn('我们上次一起做过什么', SELF_RULES)
+
+    def test_chat_persona_takes_precedence_over_brief(self):
+        (self.persona_dir / 'shuyao-chat.md').write_text('聊天用的我：林书瑶。', encoding='utf-8')
+        persona = Persona(self.persona_dir)
+        self.assertIn('聊天用的我', persona.text)
+        self.assertNotIn('我不编经历', persona.text)
+        self.assertIn('林书瑶', persona.text)
+
     def test_missing_persona_is_rejected(self):
         empty = self.root / 'empty'
         empty.mkdir()
