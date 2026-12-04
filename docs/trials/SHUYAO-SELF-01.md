@@ -29,6 +29,22 @@
 4. **关掉重开接上**：再跑一句 `--say "面试那天你提醒我一下"`，看她是否记得上一句。
 5. **清空重来**：`--reset`（关系卡保留）。
 
+## SY-2：会话结束后的记忆提取
+
+聊完一段后，可以让它**从你的原话里**挑出值得记的事：
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract        # 只看候选，不写
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系卡
+```
+
+规则：
+
+- 每条候选必须是**你原话里的逐字子串**；对不上的一律丢弃，并计入 `rejected`
+- 三类去处：`facts` → 关系卡「我最近」；`open_loops` → 「未了结」；`preferences` → 「相处规则」
+- 写入后下次对话就能看到；`--card-show` 可核对
+- 撤回：`--card-set recent "[]"`（或对应字段），原始记录在 `facts.jsonl`
+
 ## 调语气（不用改代码）
 
 `powershell

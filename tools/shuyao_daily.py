@@ -47,6 +47,8 @@ def main(argv=None):
     parser.add_argument('--card-show', action='store_true', help='显示关系卡')
     parser.add_argument('--card-set', nargs=2, metavar=('FIELD', 'JSON'), help='改关系卡字段')
     parser.add_argument('--reset', action='store_true', help='清空对话历史（关系卡保留）')
+    parser.add_argument('--extract', action='store_true', help='提取候选记忆（只显示，不写入）')
+    parser.add_argument('--extract-apply', action='store_true', help='提取并写入关系卡（逐字校验，伪造的丢弃）')
     args = parser.parse_args(argv)
 
     needs_model = not (args.card_show or args.card_set or args.reset)
@@ -86,6 +88,18 @@ def main(argv=None):
         runtime.turns = []
         runtime.turns_path.write_text('', encoding='utf-8')
         print(json.dumps(dict(ok=True, code='HISTORY_CLEARED'), ensure_ascii=False))
+        return 0
+
+    if args.extract or args.extract_apply:
+        try:
+            proposal = runtime.extract(apply=args.extract_apply)
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        except x2_model.ModelError as error:
+            print(json.dumps(dict(ok=False, code=error.code, stage=error.stage), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, applied=args.extract_apply, **proposal), ensure_ascii=False))
         return 0
 
     if args.say:
