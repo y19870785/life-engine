@@ -52,11 +52,16 @@ def main(argv=None):
     parser.add_argument('--note-topic', help='改她的观察主题')
     parser.add_argument('--note-question', help='记下她还没想通的问题')
     parser.add_argument('--note-show', action='store_true', help='显示她自己的小事')
+    parser.add_argument('--rule', help='加一条相处规则（可配 --rule-when）')
+    parser.add_argument('--rule-when', default='', help='规则的触发情境，例如「我抱怨时」')
+    parser.add_argument('--rules', action='store_true', help='列出相处规则')
+    parser.add_argument('--rule-expire', type=int, help='停用一条规则（按 id）')
     parser.add_argument('--extract-apply', action='store_true', help='提取并写入关系卡（逐字校验，伪造的丢弃）')
     args = parser.parse_args(argv)
 
     needs_model = not (args.card_show or args.card_set or args.reset
-                        or args.note_show or args.note or args.note_topic or args.note_question is not None)
+                        or args.note_show or args.note or args.note_topic or args.note_question is not None
+                        or args.rules or args.rule or args.rule_expire is not None)
     try:
         runtime = SelfRuntime(build_model(args.config) if needs_model else None,
                               identifier=args.name, persona_dir=args.persona)
@@ -93,6 +98,28 @@ def main(argv=None):
         runtime.turns = []
         runtime.turns_path.write_text('', encoding='utf-8')
         print(json.dumps(dict(ok=True, code='HISTORY_CLEARED'), ensure_ascii=False))
+        return 0
+
+    if args.rules:
+        print(runtime.rulebook.render())
+        for rule in runtime.rulebook.rules:
+            print('#{id} [{status}] {when} | {text} | 来源: {source}'.format(**rule))
+        return 0
+    if args.rule:
+        try:
+            rule = runtime.add_rule(args.rule_when, args.rule)
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, rule=rule), ensure_ascii=False))
+        return 0
+    if args.rule_expire is not None:
+        try:
+            runtime.expire_rule(args.rule_expire)
+        except SelfError as error:
+            print(json.dumps(dict(ok=False, code=error.code), ensure_ascii=False))
+            return 1
+        print(json.dumps(dict(ok=True, expired=args.rule_expire), ensure_ascii=False))
         return 0
 
     if args.note_show:

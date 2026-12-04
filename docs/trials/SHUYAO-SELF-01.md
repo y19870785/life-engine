@@ -45,6 +45,20 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系�
 - 写入后下次对话就能看到；`--card-show` 可核对
 - 撤回：`--card-set recent "[]"`（或对应字段），原始记录在 `facts.jsonl`
 
+## SY-5：相处规则（带情境、可覆盖）
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rules
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rule "先听一会儿再说" --rule-when "我抱怨时"
+py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rule-expire 2
+```
+
+规则不再是一串扁平句子，每条带**触发情境、来源、状态**（生效/暂定/已过期）。
+
+- 改口：新条目会让旧条目变成 `expired`，不是两条并存
+- 来源：写清是「原话」「card」还是「override」，你问"你怎么知道的"就有据可查
+- **不做**亲密度/心情/精力数值——只记会改变相处方式的规则
+
 ## SY-3：她自己的那件小事
 
 她自述里选的不是阅读，是**「记你的习惯，慢慢看懂你」**。这一片就把它做成可查的：
