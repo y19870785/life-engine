@@ -53,8 +53,8 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系�
 `SOUL.md` 仍由 Hermes 自己加载，不重复注入。状态从 `~/.life-engine-x2` 读，
 WSL 里是指向 Windows 目录的软链：`~/.life-engine-x2 -> /mnt/c/Users/hechao/.life-engine-x2`。
 
-**还没生效**：网关自 2026-12-01 起没有重启，插件要等下一次重启才会加载。重启是硬边界，
-需要你明确同意后才做：
+**已生效**：2026-12-05 21:08 重启后加载；21:12:25 日志验证中间件被调用、注入 1091 字节。
+改关系卡/规则/笔记**不需要重启**，下一轮对话即生效。
 
 ```bash
 systemctl --user restart hermes-gateway.service

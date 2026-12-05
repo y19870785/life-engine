@@ -39,7 +39,7 @@
 | 代码更新后的升级 | `MERGED`：#75。`--upgrade` 走 `durable.upgrade`（备份、装新发布、探针、必要时迁移），失败保持旧存储可用 |
 | 被追问时的边界 | `MERGED` #77：系统提示末尾的元规则——被直接问真假时先说明这是扮演；无依据的细节回答不知道。复验见 X2-B 第 13 节 |
 | 回忆的来源 | `MERGED` #78 起：回忆只收用户说过的**陈述句**（#79 改为逐句判断，提问与疑问句不算发生过的事）；模型输出是候选数据，不进入「期间记得的事」。旧归档里已接受的回忆不改写 |
-| 接入 Hermes（SY-6） | 本分支：全局插件 `life-engine-shuyao-self` 已装到 `~/.hermes/plugins/`，每轮注入聊天人设+关系卡+规则+笔记（约 1.1KB），只对默认 profile 生效；WSL `~/.life-engine-x2` 软链到 Windows 目录。**尚未加载：等网关下一次重启** |
+| 接入 Hermes（SY-6） | 本分支：全局插件 `life-engine-shuyao-self` 已装到 `~/.hermes/plugins/`，每轮注入聊天人设+关系卡+规则+笔记（约 1.1KB），只对默认 profile 生效；WSL `~/.life-engine-x2` 软链到 Windows 目录。**已于 2026-12-05 21:08 加载并生效**：21:12:25 日志验证中间件调用与 1091 字节注入；改卡不需重启 |
 | 有理由才开口（SY-4） | 本分支：`--draft` / `--drafts`；输出 0–2 条草稿，每条含 text/reason/kind，无理由则写 silence；**只落本地 `drafts.jsonl`，绝不发送** |
 | 相处规则（SY-5） | 本分支：`--rules` / `--rule` / `--rule-when` / `--rule-expire`；每条带情境、来源、状态（active/tentative/expired），改口覆盖旧条目；**不做亲密度打分**。旧卡片规则自动迁移 |
 | 她自己的小事（SY-3） | 本分支：`--note` / `--note-show` / `--note-question` / `--note-topic`；主题默认「记你的习惯，慢慢看懂你」（她自述第 3 节）；上限 20 条、进提示 6 条；**不后台推进、不补写** |

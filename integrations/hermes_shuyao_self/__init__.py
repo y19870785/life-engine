@@ -34,10 +34,11 @@ def rewrite(**kwargs):
     if not is_default_profile():
         return None
     try:
+        request = kwargs.get('request') or {}
         block = build_block(state_root())
-        if not block:
+        if not block or not isinstance(request.get('messages'), list):
             return None
-        return inject(kwargs.get('request') or {}, block)
+        return inject(request, block)
     except Exception as exc:  # 宿主会捕获中间件异常，这里也自己兜住
         LOG.warning('shuyao self injection skipped: %s', type(exc).__name__)
         return None
