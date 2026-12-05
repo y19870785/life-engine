@@ -4,6 +4,7 @@
 人设来自她自己的 SOUL.md 与自述（本地配置，不进仓库），关系卡是 1KB 以内的旁路状态。
 """
 import json
+import re
 import time
 from pathlib import Path
 
@@ -45,6 +46,38 @@ MAX_EXTRACT_ITEMS = 3
 MAX_FACT_BYTES = 120
 
 
+
+# 证据校验：候选必须落在完整分句里，且该分句在候选之前没有否定、候选不在引语里、
+# 不是条件句的结论。宁可不记，也不把否定句截成正面断言。
+NEGATION_WORDS = ('不', '没', '别', '勿', '未', '无需', '不用', '不必', '不能', '不会', '不要', '并不')
+CONDITIONAL_PREFIXES = ('如果', '要是', '假如', '万一', '倘若')
+CLAUSE_SPLIT = re.compile(r'[，,。！？；;!?\n]+')
+QUOTE_PAIRS = ('「」', '『』', '“”', '"' + '"', "'" + "'")
+
+
+def _clause_allows(clause, text):
+    start = clause.find(text)
+    if start < 0:
+        return False
+    prefix = clause[:start]
+    if any(word in prefix for word in NEGATION_WORDS):
+        return False
+    for left, right in QUOTE_PAIRS:
+        opened, closed = clause.find(left), clause.find(right)
+        if 0 <= opened < start and start + len(text) <= (closed if closed > opened else -1):
+            return False
+    stripped = clause.strip()
+    if stripped.startswith(CONDITIONAL_PREFIXES) and any(word in clause for word in ('就', '那', '才')):
+        return False
+    return True
+
+
+def _evidence_ok(text, turn):
+    for clause in CLAUSE_SPLIT.split(turn):
+        if text in clause and _clause_allows(clause, text):
+            return True
+    return False
+
 def _extract_items(data, key, user_turns):
     items = data.get(key) or []
     if not isinstance(items, list):
@@ -58,7 +91,7 @@ def _extract_items(data, key, user_turns):
         if not text or len(_utf8(text)) > MAX_FACT_BYTES:
             rejected += 1
             continue
-        if not any(text in turn for turn in user_turns):
+        if not any(_evidence_ok(text, turn) for turn in user_turns):
             rejected += 1
             continue
         if text not in picked:
