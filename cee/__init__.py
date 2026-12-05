@@ -6,7 +6,8 @@ from .domain import (Actor, CeeError, CognitionRecord, CognitionStatus, Evolutio
                      EventKind, Evidence, ExperienceEvent, OpAction, ProposalSource,
                      Reality, Scope)
 from .ports import ClockPort, ModelPort
-from .reflector import build_messages, parse_proposal, should_reflect
+from .prompt import build_context
+from .reflector import build_messages, parse_proposal, reflect, should_reflect
 from .retriever import retrieve
 from .store import Store, reduce_ops
 from .validator import evidence_ok, validate_owner_retract, validate_proposal
@@ -17,6 +18,7 @@ __all__ = [
     'Actor', 'CeeError', 'CognitionRecord', 'CognitionStatus', 'ClockPort', 'EventKind',
     'Evidence', 'EvolutionOp', 'ExperienceEvent', 'ModelPort', 'OpAction', 'ProposalSource',
     'Reality', 'Scope', 'Store', 'build_messages', 'evidence_ok', 'parse_proposal',
-    'reduce_ops', 'retrieve', 'should_reflect', 'validate_owner_retract', 'validate_proposal',
+    'build_context', 'reduce_ops', 'reflect', 'retrieve', 'should_reflect',
+    'validate_owner_retract', 'validate_proposal',
     '__version__',
 ]

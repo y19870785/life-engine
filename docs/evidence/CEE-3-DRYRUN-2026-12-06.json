@@ -1,0 +1,27 @@
+﻿{
+    "kind":  "CEE-3 dry-run",
+    "date":  "2026-12-06",
+    "model_started":  false,
+    "note":  "只用固定回复验证流程与四组矩阵；不是实验结果，不能用于 Go/No-Go 判定。",
+    "fixture":  "tests/fixtures/cee_eval/v1.json",
+    "probes":  16,
+    "by_group":  {
+                     "A":  {
+                               "probes":  4,
+                               "changed":  0
+                           },
+                     "A+":  {
+                                "probes":  4,
+                                "changed":  0
+                            },
+                     "B":  {
+                               "probes":  4,
+                               "changed":  0
+                           },
+                     "C":  {
+                               "probes":  4,
+                               "changed":  0
+                           }
+                 },
+    "command":  "py -3.12 -m cee.cli experiment --fixture tests\\fixtures\\cee_eval\\v1.json --out \u003cdir\u003e --dry-run"
+}

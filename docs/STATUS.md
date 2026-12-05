@@ -70,7 +70,7 @@
 
 下一阶段方向：从「活人感」推进到可检验的「认知演化」。策划书见
 [CEE-PROJECT-PLAN-2026-12-05](planning/CEE-PROJECT-PLAN-2026-12-05.md)。
-CEE-0 协议已交付（[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)）：三分契约、校验 V1–V10、触发门控、检索器、实验夹具与预注册阈值。CEE-1 离线内核已实现：独立包 cee/（domain/store/validator/retriever/reflector/cli），32 项测试，零真实模型调用；试用卡 [CEE-1](trials/CEE-1.md)。CEE-2 未开工。\nSY-2 证据校验已修：否定句/引语/条件句不再被截成正面断言（#91）。
+CEE-0 协议已交付（[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)）：三分契约、校验 V1–V10、触发门控、检索器、实验夹具与预注册阈值。CEE-1 离线内核已实现：独立包 cee/，32 项测试，零真实模型调用；试用卡 [CEE-1](trials/CEE-1.md)。\nCEE-2 反思闭环已实现：cee reflect / inject，模型经 ModelPort（文件模型或 x2_model 适配器）；试用卡 [CEE-2](trials/CEE-2.md)。\nCEE-3 实验框架已实现：cee experiment（A/A+/B/C、屏蔽重放、结构化结果），冻结夹具 SHA256 4812d14a…，dry-run 16 探针（model_started=false，不是实验结果）；试用卡 [CEE-3](trials/CEE-3.md)。\nCEE-4 就绪方案见 [CEE-4-READINESS](planning/CEE-4-READINESS-2026-12-06.md)：**门控未通过，未执行**；真实模型对照实验与阈值冻结仍需单独授权。\nSY-2 证据校验已修：否定句/引语/条件句不再被截成正面断言（#91）。
 
 ## 主线切换（2026-12-04）
 

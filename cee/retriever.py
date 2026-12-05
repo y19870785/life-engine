@@ -24,7 +24,7 @@ def _tokens(text):
     return tokens
 
 
-def score(record, query_tokens, scope):
+def score(record, query_text, query_tokens, scope):
     if scope is not None and record.scope is not scope:
         return 0.0
     tag_tokens = set()
@@ -33,7 +33,10 @@ def score(record, query_tokens, scope):
     claim_tokens = _tokens(record.claim)
     tag_hit = len(query_tokens & tag_tokens) / max(1, len(tag_tokens))
     claim_hit = len(query_tokens & claim_tokens) / max(1, len(claim_tokens))
-    return STATUS_WEIGHT.get(record.status, 0.0) * (0.7 * tag_hit + 0.3 * claim_hit)
+    # 中文短标签整词出现在查询里，给一次强命中（「忙」应匹配「很忙」）。
+    whole = 1.0 if any(tag and tag in query_text for tag in record.context_tags) else 0.0
+    relevance = max(whole, 0.7 * tag_hit + 0.3 * claim_hit)
+    return STATUS_WEIGHT.get(record.status, 0.0) * relevance
 
 
 def retrieve(records, query, scope=None, k=5, budget_bytes=1200):
@@ -43,7 +46,7 @@ def retrieve(records, query, scope=None, k=5, budget_bytes=1200):
     for record in records:
         if record.status not in ACTIVE_STATUSES:
             continue
-        value = score(record, query_tokens, scope)
+        value = score(record, query, query_tokens, scope)
         if value >= MIN_SCORE:
             ranked.append((record, value))
     ranked.sort(key=lambda item: (-item[1], item[0].cognition_id))
