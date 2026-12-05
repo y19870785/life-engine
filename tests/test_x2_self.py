@@ -230,6 +230,41 @@ class RulebookTests(unittest.TestCase):
         self.assertIn('先听我说', [r['text'] for r in self.runtime.rulebook.active()])
 
 
+class EvidenceGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='self-evidence-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.persona_dir = self.root / 'persona'
+        self.persona_dir.mkdir()
+        (self.persona_dir / 'shuyao-soul.md').write_text('我是林书瑶。', encoding='utf-8')
+        self.model = FakeModel('嗯。')
+        self.runtime = SelfRuntime(self.model, identifier='shuyao', root=self.root / 'store',
+                                   persona_dir=self.persona_dir)
+
+    def _extract(self, turn, candidate):
+        self.runtime.turns = [dict(user=turn, assistant='嗯', at='2026-12-05T00:00:00Z')]
+        self.model.reply_text = json.dumps({'facts': [candidate], 'open_loops': [],
+                                            'preferences': []}, ensure_ascii=False)
+        return self.runtime.extract()
+
+    def test_negated_clause_is_rejected(self):
+        proposal = self._extract('我不是每次都希望你提醒我', '希望你提醒我')
+        self.assertEqual(proposal['facts'], [])
+        self.assertEqual(proposal['rejected'], 1)
+
+    def test_other_clause_is_accepted(self):
+        proposal = self._extract('我不困，下午有面试', '下午有面试')
+        self.assertEqual(proposal['facts'], ['下午有面试'])
+
+    def test_quoted_words_are_rejected(self):
+        proposal = self._extract('我妈说「你该找个女朋友了」', '你该找个女朋友了')
+        self.assertEqual(proposal['facts'], [])
+
+    def test_conditional_is_rejected(self):
+        proposal = self._extract('如果下雨我就带伞', '下雨我就带伞')
+        self.assertEqual(proposal['facts'], [])
+
+
 class DraftTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix='self-draft-'))
