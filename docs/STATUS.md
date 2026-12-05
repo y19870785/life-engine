@@ -70,7 +70,7 @@
 
 下一阶段方向：从「活人感」推进到可检验的「认知演化」。策划书见
 [CEE-PROJECT-PLAN-2026-12-05](planning/CEE-PROJECT-PLAN-2026-12-05.md)。
-CEE-0 协议已交付（[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)）：三分契约、校验 V1–V10、触发门控、检索器、实验夹具与预注册阈值。CEE-1 离线原型未开工。\nSY-2 证据校验已修：否定句/引语/条件句不再被截成正面断言（#91）。
+CEE-0 协议已交付（[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)）：三分契约、校验 V1–V10、触发门控、检索器、实验夹具与预注册阈值。CEE-1 离线内核已实现：独立包 cee/（domain/store/validator/retriever/reflector/cli），32 项测试，零真实模型调用；试用卡 [CEE-1](trials/CEE-1.md)。CEE-2 未开工。\nSY-2 证据校验已修：否定句/引语/条件句不再被截成正面断言（#91）。
 
 ## 主线切换（2026-12-04）
 
