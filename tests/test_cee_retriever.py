@@ -29,6 +29,11 @@ class RetrieverTests(unittest.TestCase):
         self.assertEqual(retrieve([record(scope=Scope.RELATIONSHIP)], '我在写代码',
                                   scope=Scope.USER), [])
 
+    def test_short_tag_matches_longer_query(self):
+        item = record(tags=('忙',))
+        selected = retrieve([item], '我今天很忙')
+        self.assertEqual(len(selected), 1)
+
     def test_unrelated_query_returns_empty(self):
         self.assertEqual(retrieve([record()], '今天天气不错'), [])
 

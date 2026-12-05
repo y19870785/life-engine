@@ -3,8 +3,9 @@
 本模块不直接调用模型；调用方注入 ModelPort。解析失败即丢弃，不猜、不重试。
 """
 import json
+from datetime import datetime, timezone
 
-from .domain import CeeError
+from .domain import CeeError, EvolutionOp, OpAction, ProposalSource
 
 TURNS_BEFORE_REFLECT = 5
 CORRECTION_WORDS = ('别这样', '不是的', '其实我', '我只是', '以后记得', '别再', '不对', '不用了')
@@ -58,3 +59,43 @@ def parse_proposal(text):
     if not isinstance(data, dict):
         raise CeeError('CEE_PROPOSAL_INVALID')
     return data
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _today_creates(records):
+    today = _now()[:10]
+    return sum(1 for record in records.values() if (record.created_at or '').startswith(today))
+
+
+def reflect(store, agent_id, model, new_events, clock=None, session_ended=False,
+            explicit=False, event_slice=None):
+    """一次反思：门控 → 提案 → 校验 → 落盘。不重试、不猜。
+
+    返回 {'action': 'skipped'|'noop'|'create', ...}；模型异常由调用方处理。
+    """
+    from .validator import validate_proposal
+
+    events = list(new_events if event_slice is None else event_slice)
+    if not should_reflect(events, session_ended=session_ended, explicit=explicit):
+        return {'action': 'skipped', 'reason': 'gate'}
+    records = store.state()
+    text = model.complete(build_messages(events, records))
+    proposal = parse_proposal(text)
+    action, payload = validate_proposal(
+        proposal, store.events(), records, agent_id,
+        today_creates=_today_creates(records),
+        now=(clock.now() if clock is not None else _now()),
+        model_id=getattr(model, 'name', 'model'))
+    if action == 'noop':
+        return {'action': 'noop', **payload}
+    record = payload['record']
+    op = EvolutionOp(op_seq=store.next_op_seq(), action=OpAction.CREATE,
+                     target=record.cognition_id, source=ProposalSource.REFLECTION,
+                     model_id=payload['model_id'], rationale=payload['rationale'],
+                     record=record.to_dict())
+    store.append_op(op)
+    return {'action': 'create', 'cognition_id': record.cognition_id,
+            'op_seq': op.op_seq, 'status': record.status.value}

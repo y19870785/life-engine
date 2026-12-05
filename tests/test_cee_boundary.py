@@ -9,6 +9,7 @@ sys.path[:0] = [str(ROOT)]
 PACKAGE = ROOT / 'cee'
 FORBIDDEN_PREFIXES = ('runtime.life_engine', 'integrations', 'hermes', 'tools',
                       'requests', 'numpy', 'pandas', 'yaml')
+EXEMPT = {(PACKAGE / 'adapters' / 'x2_model_adapter.py').resolve()}
 IMPORT = re.compile(r'^\s*(?:from|import)\s+([A-Za-z_][\w.]*)', re.MULTILINE)
 
 
@@ -20,6 +21,8 @@ class BoundaryTests(unittest.TestCase):
     def test_no_forbidden_imports(self):
         violations = []
         for path in modules():
+            if path.resolve() in EXEMPT:
+                continue
             for name in IMPORT.findall(path.read_text(encoding='utf-8')):
                 if name.startswith(FORBIDDEN_PREFIXES):
                     violations.append('%s: %s' % (path.name, name))

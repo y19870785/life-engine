@@ -9,6 +9,8 @@ from .domain import (Actor, CeeError, EvolutionOp, EventKind, ExperienceEvent, O
 from .retriever import retrieve
 from .store import Store
 from .validator import validate_owner_retract, validate_proposal
+from .reflector import reflect
+from .prompt import build_context
 
 
 def _now():
@@ -16,6 +18,8 @@ def _now():
 
 
 def _store(args):
+    if not args.root:
+        raise CeeError('CEE_ROOT_MISSING')
     return Store(args.root)
 
 
@@ -88,9 +92,58 @@ def cmd_retrieve(args):
     return 0
 
 
+
+def cmd_reflect(args):
+    store = _store(args)
+    if args.fake:
+        from .adapters.file_model import FileModel
+        model = FileModel(args.fake)
+    elif args.config:
+        from .adapters.x2_model_adapter import make_port
+        model = make_port(args.config)
+    else:
+        raise CeeError('CEE_MODEL_MISSING')
+    events = store.events()[-args.window:]
+    result = reflect(store, args.agent, model, events, session_ended=args.session_ended,
+                     explicit=args.explicit)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+def cmd_inject(args):
+    store = _store(args)
+    scope = Scope(args.scope) if args.scope else None
+    text = build_context(store.state().values(), args.query, scope=scope)
+    print(text if text else '(无匹配认知)')
+    return 0
+
+
+def cmd_experiment(args):
+    from .experiment import load_fixture, run_matrix, summarize, write_report
+
+    fixture = load_fixture(args.fixture)
+    if args.dry_run:
+        class DryRun:
+            name = 'dry-run'
+
+            def complete(self, messages):
+                return 'DRY_RUN'
+
+        model, started = DryRun(), False
+    elif args.config:
+        from .adapters.x2_model_adapter import make_port
+        model, started = make_port(args.config), True
+    else:
+        raise CeeError('CEE_MODEL_MISSING')
+    results = run_matrix(model, fixture, args.out)
+    summary = summarize(results, model_started=started)
+    write_report(results, summary, args.out)
+    print(json.dumps(summary, ensure_ascii=False))
+    return 0
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='cee', description='认知演化引擎（离线）')
-    parser.add_argument('--root', required=True, help='agent 的 CEE 目录')
+    parser.add_argument('--root', default=None, help='agent 的 CEE 目录（experiment 不需要）')
     sub = parser.add_subparsers(dest='command', required=True)
 
     add = sub.add_parser('add-event')
@@ -120,6 +173,27 @@ def main(argv=None):
     retract.add_argument('--id', required=True)
     retract.add_argument('--reason', default='')
     retract.set_defaults(func=cmd_retract)
+
+    reflect_cmd = sub.add_parser('reflect')
+    reflect_cmd.add_argument('--agent', required=True)
+    reflect_cmd.add_argument('--fake', help='离线：从文件读取模型回复')
+    reflect_cmd.add_argument('--config', help='真实模型配置（走 x2_model 适配器）')
+    reflect_cmd.add_argument('--window', type=int, default=10)
+    reflect_cmd.add_argument('--session-ended', action='store_true')
+    reflect_cmd.add_argument('--explicit', action='store_true')
+    reflect_cmd.set_defaults(func=cmd_reflect)
+
+    inject = sub.add_parser('inject')
+    inject.add_argument('--query', required=True)
+    inject.add_argument('--scope', default=None)
+    inject.set_defaults(func=cmd_inject)
+
+    experiment = sub.add_parser('experiment')
+    experiment.add_argument('--fixture', required=True)
+    experiment.add_argument('--out', required=True)
+    experiment.add_argument('--dry-run', action='store_true', help='只验证流程，不调真实模型')
+    experiment.add_argument('--config', help='真实模型配置（走 x2_model 适配器）')
+    experiment.set_defaults(func=cmd_experiment)
 
     lookup = sub.add_parser('retrieve')
     lookup.add_argument('--query', required=True)
