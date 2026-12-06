@@ -210,11 +210,11 @@ T0 基线 → T1 注入混合经历 → T2 未见同类 → T3 无关情境 → 
 
 ## 14. 模块边界：CEE 作为独立模块
 
-CEE 不放进 untime/life_engine/，也不引用它。独立顶层包，任何宿主可接入。
+CEE 不放进 `runtime/life_engine/`，也不引用它。独立顶层包，任何宿主可接入。
 
 ### 14.1 目录
 
-`
+```
 cee/
   __init__.py          # 公共 API 只在这里
   domain.py            # ExperienceEvent / CognitionRecord / EvolutionOp / 错误码
@@ -232,21 +232,21 @@ tests/
   test_cee_validator.py
   test_cee_retriever.py
   test_cee_boundary.py    # 依赖边界检查
-`
+```
 
 ### 14.2 依赖规则（用测试强制）
 
-- cee/ 只能 import：标准库 + cee.*；
-- **禁止** import untime.life_engine、integrations.*、hermes_*、	ools.x2_self；
-- 唯一例外：cee/adapters/x2_model_adapter.py 可引用 	ools/x2_model.py；
-- 	ests/test_cee_boundary.py 扫描源码 import 并断言上述规则。
+- `cee/` 只能 import：标准库 + `cee.*`；
+- **禁止** import `runtime.life_engine`、`integrations.*`、`hermes_*`、`tools.x2_self`；
+- 唯一例外：`cee/adapters/x2_model_adapter.py` 可引用 `tools/x2_model.py`；
+- `tests/test_cee_boundary.py` 扫描源码 import 并断言上述规则。
 
 ### 14.3 宿主接入方式
 
 宿主只需提供三样东西：
 
-1. 事件写入（用户原话、操作回执）→ ExperienceEvent；
-2. ModelPort 实现（一次 JSON 提案调用）；
+1. 事件写入（用户原话、操作回执）→ `ExperienceEvent`；
+2. `ModelPort` 实现（一次 JSON 提案调用）；
 3. 一个目录（store 路径）。
 
-CognitionRecord 的读取、检索、撤回全部由 CEE 负责，宿主不碰内部结构。
+`CognitionRecord` 的读取、检索、撤回全部由 CEE 负责，宿主不碰内部结构。

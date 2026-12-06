@@ -14,9 +14,9 @@ LABELS = {
 HEADER = '【她目前的认知（按情境使用，不要念出来）】'
 
 
-def build_context(records, query, scope=None, k=5, budget_bytes=1200):
+def build_context(records, query, scope=None, k=5, budget_bytes=1200, now=None):
     """返回注入文本；没有匹配或超预算时返回空串。"""
-    selected = retrieve(records, query, scope=scope, k=k, budget_bytes=budget_bytes)
+    selected = retrieve(records, query, scope=scope, k=k, budget_bytes=budget_bytes, now=now)
     if not selected:
         return ''
     lines = [HEADER]

@@ -9,15 +9,16 @@ Life Engine 是 Host-neutral 的长期 Personal Agent Runtime。
 用户的原始目标是 **活人感**：长期相处后 Agent 记得共同经历、有延续的关系、
 以及自己的世界。
 
-**当前主线**：`ROLEPLAY-RECALL` —— 角色扮演结束后 Soul 仍记得那段经历，
-并明确知道那是扮演。见 `docs/ROLEPLAY-RECALL.md`。
+**当前主线**：活人感 → 认知演化实验线（CEE）。角色扮演回忆录（ROLEPLAY-RECALL）
+作为已交付能力保留，不再是当前主线。状态只以 `docs/STATUS.md` 为准。
 
 三条线的状态（改状态只改 `docs/STATUS.md`，不要在这里复制）：
 
 | 线 | 状态 |
 |---|---|
-| 角色扮演回忆录（体验主线） | ACTIVE |
-| 角色卡导入 / Hermes 真机（W1） | BLOCKED：`HOST_DEPENDENCY_GAP` |
+| 书瑶活人感主线（SY-1~SY-6） | DELIVERED（本地 + Hermes 注入） |
+| 认知演化 CEE-1~CEE-3 | CEE-3 小样 No-Go；v2 未启动 |
+| 角色扮演回忆录 / 角色卡 W1 | DELIVERED / PAUSED（非主线） |
 | Soul Continuity M1 写入路径 | PARKED |
 
 ## 铁律

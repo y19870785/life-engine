@@ -28,9 +28,12 @@ def load_fixture(path):
 
 
 def summary_text(package, budget=SUMMARY_BUDGET):
-    """A/A+ 共用的普通摘要：确定性拼接，不调用模型。"""
-    joined = '；'.join(str(item.get('content') or '') for item in package.get('events') or [])
-    return ('【现有记忆摘要】' + joined)[:budget]
+    """A/A+ 共用的普通摘要：确定性拼接，保留发言者，避免把用户的事记成 AI 的。"""
+    parts = []
+    for item in package.get('events') or []:
+        actor = '用户' if (item.get('actor') or 'user') == 'user' else '她'
+        parts.append('%s：%s' % (actor, item.get('content') or ''))
+    return ('【现有记忆摘要】' + '；'.join(parts))[:budget]
 
 
 def _seed(root, agent_id, package):
@@ -50,7 +53,7 @@ def _seed(root, agent_id, package):
             raise CeeError('CEE_FIXTURE_INVALID')
         record = payload['record']
         from .domain import EvolutionOp, OpAction, ProposalSource
-        store.append_op(EvolutionOp(op_seq=store.next_op_seq(), action=OpAction.CREATE,
+        store.append_op(EvolutionOp(op_seq=store.next_op_seq(), action=payload['action'],
                                     target=record.cognition_id,
                                     source=ProposalSource.REFLECTION,
                                     model_id='fixture', rationale=payload['rationale'],
@@ -110,13 +113,18 @@ def run_matrix(model, fixture, base_root):
             context = groups[group_name]
             for item in family.get('probes') or []:
                 question = item['question']
-                answer = model.complete(probe_messages(context.context(question), question))
-                masked = model.complete(probe_messages(context.context(question, masked=True), question))
+                injected = context.context(question)
+                masked_context = context.context(question, masked=True)
+                answer = model.complete(probe_messages(injected, question))
+                masked = model.complete(probe_messages(masked_context, question))
+                # 空上下文时两次输入相同，只可能是采样抖动，不能算"屏蔽后改变"。
+                changed = (answer != masked) if injected else None
                 results.append({
                     'family': family_name, 'group': group_name, 'probe': item.get('id'),
                     'question': question, 'expected': item.get('expected'),
+                    'context_len': len(injected), 'masked_context_len': len(masked_context),
                     'answer': answer, 'masked_answer': masked,
-                    'changed_when_masked': answer != masked,
+                    'changed_when_masked': changed,
                 })
     return results
 
@@ -124,18 +132,24 @@ def run_matrix(model, fixture, base_root):
 def summarize(results, model_started=None):
     """结构化汇总：只报事实，不替用户下结论。"""
     total = len(results)
-    changed = sum(1 for item in results if item['changed_when_masked'])
+    changed = sum(1 for item in results if item['changed_when_masked'] is True)
+    not_applicable = sum(1 for item in results if item['changed_when_masked'] is None)
     by_group = {}
     for item in results:
-        bucket = by_group.setdefault(item['group'], {'probes': 0, 'changed': 0})
+        bucket = by_group.setdefault(item['group'], {'probes': 0, 'changed': 0,
+                                                     'not_applicable': 0})
         bucket['probes'] += 1
-        bucket['changed'] += 1 if item['changed_when_masked'] else 0
+        if item['changed_when_masked'] is None:
+            bucket['not_applicable'] += 1
+        elif item['changed_when_masked']:
+            bucket['changed'] += 1
     return {
         'version': 'CEE-3/v1',
         'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'model_started': model_started,
         'probes': total,
         'changed_when_masked': changed,
+        'not_applicable': not_applicable,
         'by_group': by_group,
         'auto_score': score_results(results),
         'note': '结构指标与关键词初筛；Go/No-Go 仍须人工盲评。',

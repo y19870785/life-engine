@@ -1,6 +1,6 @@
 # STATUS — 单一当前状态入口
 
-更新：2026-12-02。**本页是唯一状态源**；其他文档链接到本页，不复制状态块。
+更新：2026-12-06。**本页是唯一状态源**；其他文档链接到本页，不复制状态块。
 逐切片的历史证据流水见 `docs/history/SLICES.md`（待迁）与各 `planning/`、`trials/` 原件。
 
 ## 一句话
@@ -39,12 +39,12 @@
 | 代码更新后的升级 | `MERGED`：#75。`--upgrade` 走 `durable.upgrade`（备份、装新发布、探针、必要时迁移），失败保持旧存储可用 |
 | 被追问时的边界 | `MERGED` #77：系统提示末尾的元规则——被直接问真假时先说明这是扮演；无依据的细节回答不知道。复验见 X2-B 第 13 节 |
 | 回忆的来源 | `MERGED` #78 起：回忆只收用户说过的**陈述句**（#79 改为逐句判断，提问与疑问句不算发生过的事）；模型输出是候选数据，不进入「期间记得的事」。旧归档里已接受的回忆不改写 |
-| 接入 Hermes（SY-6） | 本分支：全局插件 `life-engine-shuyao-self` 已装到 `~/.hermes/plugins/`，每轮注入聊天人设+关系卡+规则+笔记（约 1.1KB），只对默认 profile 生效；WSL `~/.life-engine-x2` 软链到 Windows 目录。**已于 2026-12-05 21:08 加载并生效**：21:12:25 日志验证中间件调用与 1091 字节注入；改卡不需重启 |
-| 有理由才开口（SY-4） | 本分支：`--draft` / `--drafts`；输出 0–2 条草稿，每条含 text/reason/kind，无理由则写 silence；**只落本地 `drafts.jsonl`，绝不发送** |
-| 相处规则（SY-5） | 本分支：`--rules` / `--rule` / `--rule-when` / `--rule-expire`；每条带情境、来源、状态（active/tentative/expired），改口覆盖旧条目；**不做亲密度打分**。旧卡片规则自动迁移 |
-| 她自己的小事（SY-3） | 本分支：`--note` / `--note-show` / `--note-question` / `--note-topic`；主题默认「记你的习惯，慢慢看懂你」（她自述第 3 节）；上限 20 条、进提示 6 条；**不后台推进、不补写** |
-| 会话末记忆提取（SY-2） | 本分支：`--extract` 只看候选、`--extract-apply` 写入；只接受用户原话的**逐字子串**，伪造条目丢弃并计入 rejected；写入关系卡的「我最近 / 未了结 / 相处规则」 |
-| 书瑶本人模式（SY-1） | 本分支：`tools/shuyao_daily.py` 本地对话入口，人设来自她自己的 SOUL.md 与自述，1KB 关系卡，最近 6 轮；未接 Hermes。试用卡：[SHUYAO-SELF-01](trials/SHUYAO-SELF-01.md) |
+| 接入 Hermes（SY-6） | 已合入 main：全局插件 `life-engine-shuyao-self` 已装到 `~/.hermes/plugins/`，每轮注入聊天人设+关系卡+规则+笔记（约 1.1KB），只对默认 profile 生效；WSL `~/.life-engine-x2` 软链到 Windows 目录。**已于 2026-12-05 21:08 加载并生效**：21:12:25 日志验证中间件调用与 1091 字节注入；改卡不需重启 |
+| 有理由才开口（SY-4） | 已合入 main：`--draft` / `--drafts`；输出 0–2 条草稿，每条含 text/reason/kind，无理由则写 silence；**只落本地 `drafts.jsonl`，绝不发送** |
+| 相处规则（SY-5） | 已合入 main：`--rules` / `--rule` / `--rule-when` / `--rule-expire`；每条带情境、来源、状态（active/tentative/expired），改口覆盖旧条目；**不做亲密度打分**。旧卡片规则自动迁移 |
+| 她自己的小事（SY-3） | 已合入 main：`--note` / `--note-show` / `--note-question` / `--note-topic`；主题默认「记你的习惯，慢慢看懂你」（她自述第 3 节）；上限 20 条、进提示 6 条；**不后台推进、不补写** |
+| 会话末记忆提取（SY-2） | 已合入 main：`--extract` 只看候选、`--extract-apply` 写入；只接受用户原话的**逐字子串**，伪造条目丢弃并计入 rejected；写入关系卡的「我最近 / 未了结 / 相处规则」 |
+| 书瑶本人模式（SY-1） | 已合入 main：`tools/shuyao_daily.py` 本地对话入口，人设来自她自己的 SOUL.md 与自述，1KB 关系卡，最近 6 轮；未接 Hermes。试用卡：[SHUYAO-SELF-01](trials/SHUYAO-SELF-01.md) |
 | 角色自己的承诺 | 本分支：页面列出她上一轮的句子，用户勾选后作为「她说过、你确认过的」写入回忆第二段；逐字校验、最多 2 句、不自动抽取、现实性不升级 |
 | 对话中的无依据断言 | **未修**：被追问不知情的事时，仍可能补出没有记录支持的细节（已实测）。提示词只能降低概率；要拦住需要生成后的校验，另立切片 |
 | 回想链 | 扮演 → 候选 → 显式接受 → 新进程召回；来源 `roleplay_recall`，现实性 `fictional_shared_experience` |
@@ -66,11 +66,17 @@
 把扮演经历升级为现实事实、放宽既有安全拒绝断言。真实模型调用仅限本地体验闭环，
 且必须有硬预算；不向任何真实渠道发送。
 
-## 认知演化（CEE）策划
+## 认知演化（CEE）
 
 下一阶段方向：从「活人感」推进到可检验的「认知演化」。策划书见
 [CEE-PROJECT-PLAN-2026-12-05](planning/CEE-PROJECT-PLAN-2026-12-05.md)。
-CEE-0 协议已交付（[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)）：三分契约、校验 V1–V10、触发门控、检索器、实验夹具与预注册阈值。CEE-1 离线内核已实现：独立包 cee/，32 项测试，零真实模型调用；试用卡 [CEE-1](trials/CEE-1.md)。\nCEE-2 反思闭环已实现：cee reflect / inject，模型经 ModelPort（文件模型或 x2_model 适配器）；试用卡 [CEE-2](trials/CEE-2.md)。\nCEE-3 实验框架已实现：cee experiment（A/A+/B/C、屏蔽重放、结构化结果），冻结夹具 SHA256 4812d14a…；试用卡 [CEE-3](trials/CEE-3.md)。\nCEE-3 小样真实运行已完成（32 次请求，账本 32/100）：按预注册标准 **No-Go**（B 0.50 < A+ 0.75）；报告 [CEE-3-REPORT](evidence/CEE-3-REPORT-2026-12-06.md)。评分器与探题需 v2 修订，停止 CEE 扩张。\nCEE-4 就绪方案见 [CEE-4-READINESS](planning/CEE-4-READINESS-2026-12-06.md)：**门控未通过，未执行**；真实模型对照实验与阈值冻结仍需单独授权。\nSY-2 证据校验已修：否定句/引语/条件句不再被截成正面断言（#91）。
+
+- CEE-0 协议已交付：[CEE-0-PROTOCOL](planning/CEE-0-PROTOCOL-2026-12-05.md)。
+- CEE-1 离线内核已合入（独立包 `cee/`，零真实模型调用）。
+- CEE-2 反思闭环与 CEE-3 实验框架已合入。
+- CEE-3 小样真实运行已完成（32 次请求，账本 32/100）：按预注册标准 **No-Go**（B 0.50 < A+ 0.75）；报告 [CEE-3-REPORT](evidence/CEE-3-REPORT-2026-12-06.md)。评分器与探题需 v2 修订，停止扩张。
+- CEE-4 门控未通过，未执行；就绪方案见 [CEE-4-READINESS](planning/CEE-4-READINESS-2026-12-06.md)。
+- 2026-12-06 审计后加固：SY-2 与 CEE 的 V4 守卫修掉英文引号与逗号条件句逃逸，CEE 补 supersede 版本链、V5 拒绝、过期过滤与时钟一致性。
 
 ## 主线切换（2026-12-04）
 

@@ -33,7 +33,7 @@
 
 聊完一段后，可以让它**从你的原话里**挑出值得记的事：
 
-```powershell
+`````powershell
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract        # 只看候选，不写
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --extract-apply # 写入关系卡
 ```
@@ -70,7 +70,7 @@ systemctl --user restart hermes-gateway.service
 
 ## SY-4：有理由才开口（只出草稿，绝不发送）
 
-```powershell
+`````powershell
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --draft    # 判断现在值不值得说
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --drafts   # 看历史判断
 ```
@@ -87,7 +87,7 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --drafts   # 看历史判断
 
 ## SY-5：相处规则（带情境、可覆盖）
 
-```powershell
+`````powershell
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rules
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rule "先听一会儿再说" --rule-when "我抱怨时"
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rule-expire 2
@@ -103,7 +103,7 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --rule-expire 2
 
 她自述里选的不是阅读，是**「记你的习惯，慢慢看懂你」**。这一片就把它做成可查的：
 
-```powershell
+`````powershell
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-show
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note "他问问题时喜欢先要结论，再要细节"
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-question "他说随便的时候，是真无所谓还是没说？"
@@ -121,9 +121,9 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --note-topic "记你的习惯，
 
 ## 调语气（不用改代码）
 
-`powershell
+```powershell
 py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --card-set rules "[跟我说话可以活泼点，多聊两句没关系]"
-`
+```
 
 关系卡里的「相处规则」是**你的偏好**，比提示词里的风格约束更有效。
 
@@ -143,6 +143,8 @@ py -3.12 -I -S -B -X utf8 tools\shuyao_daily.py --card-set rules "[跟我说话�
 - **主动联系**：不会主动开口（SY-4）；
 - **Hermes 接入**：本片只在本地，不碰她的日常入口；
 - **对话里的无依据断言**：提示规则只能降低概率，不能保证（A5 的另一半仍未修）。
+
+> 本段是 SY-1 交付时的口径；SY-2~SY-6 后续已合入，当前状态见 [STATUS](../STATUS.md)。
 
 ## 边界
 

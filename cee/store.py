@@ -146,6 +146,17 @@ def reduce_ops(ops, up_to=None):
             state[op.target] = record
             continue
         current = state.get(op.target)
+        if op.action is OpAction.SUPERSEDE:
+            record = CognitionRecord.from_dict(op.record)
+            if record.cognition_id != op.target:
+                raise CeeError('CEE_CORRUPT', 'supersede target mismatch')
+            old = state.get(record.supersedes)
+            if old is None:
+                raise CeeError('CEE_CORRUPT', 'supersede unknown')
+            state[old.cognition_id] = old.with_status(CognitionStatus.SUPERSEDED,
+                                                      superseded_by=record.cognition_id)
+            state[record.cognition_id] = record
+            continue
         if current is None:
             raise CeeError('CEE_CORRUPT', 'op before create')
         if op.action is OpAction.CONFIRM:
@@ -156,14 +167,4 @@ def reduce_ops(ops, up_to=None):
             state[op.target] = current.with_status(CognitionStatus.RETRACTED)
         elif op.action is OpAction.EXPIRE:
             state[op.target] = current.with_status(CognitionStatus.EXPIRED)
-        elif op.action is OpAction.SUPERSEDE:
-            record = CognitionRecord.from_dict(op.record)
-            if record.cognition_id != op.target:
-                raise CeeError('CEE_CORRUPT', 'supersede target mismatch')
-            old = state.get(record.supersedes)
-            if old is None:
-                raise CeeError('CEE_CORRUPT', 'supersede unknown')
-            state[old.cognition_id] = old.with_status(CognitionStatus.SUPERSEDED,
-                                                      superseded_by=record.cognition_id)
-            state[record.cognition_id] = record
     return state

@@ -1,8 +1,10 @@
 """CEE 情境检索：纯标准库，按范围/标签/词面排序，带字节预算；宁可不注入。
 
 不引入向量库；相关性不足时返回空集，避免无关认知引发过度泛化。
+过期（expires_at <= now）的认知不进入检索。
 """
 import re
+from datetime import datetime, timezone
 
 from .domain import CognitionStatus, Scope
 
@@ -12,6 +14,10 @@ STATUS_WEIGHT = {CognitionStatus.CONFIRMED: 1.0, CognitionStatus.TENTATIVE: 0.8,
 MIN_SCORE = 0.15
 CJK = re.compile(r'[\u4e00-\u9fff]')
 LATIN = re.compile(r'[a-zA-Z0-9_]+')
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def _tokens(text):
@@ -39,12 +45,15 @@ def score(record, query_text, query_tokens, scope):
     return STATUS_WEIGHT.get(record.status, 0.0) * relevance
 
 
-def retrieve(records, query, scope=None, k=5, budget_bytes=1200):
+def retrieve(records, query, scope=None, k=5, budget_bytes=1200, now=None):
     """返回 [(record, score)]，按分数降序，受条数与字节预算约束。"""
+    now = now or _now_iso()
     query_tokens = _tokens(query)
     ranked = []
     for record in records:
         if record.status not in ACTIVE_STATUSES:
+            continue
+        if record.expires_at and record.expires_at <= now:
             continue
         value = score(record, query, query_tokens, scope)
         if value >= MIN_SCORE:

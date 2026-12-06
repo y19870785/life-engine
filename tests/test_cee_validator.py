@@ -52,6 +52,29 @@ class ValidatorTests(unittest.TestCase):
             validate_proposal(bad, [item], {}, 'agent-a')
         self.assertEqual(caught.exception.code, 'CEE_EVIDENCE_QUOTE')
 
+    def test_english_quotes_are_rejected(self):
+        for content in ('我妈说"你该找个女朋友了"', "我妈说'你该找个女朋友了'"):
+            item = event(content=content)
+            bad = proposal(evidence=[{'event_id': 'evt-000001', 'quote': '你该找个女朋友了'}])
+            with self.assertRaises(CeeError) as caught:
+                validate_proposal(bad, [item], {}, 'agent-a')
+            self.assertEqual(caught.exception.code, 'CEE_EVIDENCE_QUOTE')
+
+    def test_comma_conditional_is_rejected(self):
+        item = event(content='如果下雨，我就带伞')
+        bad = proposal(context_tags=['天气'], claim='用户会带伞',
+                       evidence=[{'event_id': 'evt-000001', 'quote': '我就带伞'}])
+        with self.assertRaises(CeeError) as caught:
+            validate_proposal(bad, [item], {}, 'agent-a')
+        self.assertEqual(caught.exception.code, 'CEE_EVIDENCE_QUOTE')
+
+    def test_non_inferred_reality_is_rejected(self):
+        bad = proposal()
+        bad['reality_status'] = 'USER_CLAIMED'
+        with self.assertRaises(CeeError) as caught:
+            validate_proposal(bad, [event()], {}, 'agent-a')
+        self.assertEqual(caught.exception.code, 'CEE_REALITY_DENIED')
+
     def test_assistant_only_evidence_is_rejected(self):
         item = event(actor=Actor.ASSISTANT)
         with self.assertRaises(CeeError) as caught:
@@ -97,6 +120,31 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(CeeError) as caught:
             validate_proposal(proposal(context_tags=[]), [event()], {}, 'agent-a')
         self.assertEqual(caught.exception.code, 'CEE_TAGS_INVALID')
+
+    def test_confirm_needs_two_distinct_events(self):
+        from cee.validator import validate_transition
+        from cee.domain import OpAction
+        one = CognitionRecord(cognition_id='cog-1', agent_id='agent-a', scope=Scope.USER,
+                              context_tags=('工作',), claim='x',
+                              status=CognitionStatus.TENTATIVE,
+                              evidence_refs=(Evidence('evt-000001', '别弹消息'),))
+        with self.assertRaises(CeeError) as caught:
+            validate_transition({'cog-1': one}, 'cog-1', 'confirm')
+        self.assertEqual(caught.exception.code, 'CEE_CONFIRM_NEEDS_TWO_EVENTS')
+        two = one.__class__(**{**one.__dict__,
+                               'evidence_refs': (Evidence('evt-000001', '别弹消息'),
+                                                 Evidence('evt-000002', '别弹消息'))})
+        record, action = validate_transition({'cog-1': two}, 'cog-1', 'confirm')
+        self.assertIs(action, OpAction.CONFIRM)
+
+    def test_transition_state_guard(self):
+        from cee.validator import validate_transition
+        retracted = CognitionRecord(cognition_id='cog-1', agent_id='agent-a', scope=Scope.USER,
+                                    context_tags=('工作',), claim='x',
+                                    status=CognitionStatus.RETRACTED,
+                                    evidence_refs=(Evidence('evt-000001', '别弹消息'),))
+        with self.assertRaises(CeeError):
+            validate_transition({'cog-1': retracted}, 'cog-1', 'contest')
 
 
 if __name__ == '__main__':

@@ -264,6 +264,15 @@ class EvidenceGuardTests(unittest.TestCase):
         proposal = self._extract('如果下雨我就带伞', '下雨我就带伞')
         self.assertEqual(proposal['facts'], [])
 
+    def test_english_quotes_are_rejected(self):
+        for content in ('我妈说"你该找个女朋友了"', "我妈说'你该找个女朋友了'"):
+            proposal = self._extract(content, '你该找个女朋友了')
+            self.assertEqual(proposal['facts'], [])
+
+    def test_comma_conditional_is_rejected(self):
+        proposal = self._extract('如果下雨，我就带伞', '我就带伞')
+        self.assertEqual(proposal['facts'], [])
+
 
 class DraftTests(unittest.TestCase):
     def setUp(self):

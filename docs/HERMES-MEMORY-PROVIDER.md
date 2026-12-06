@@ -265,7 +265,7 @@ W1（角色卡插件）改的是 `llm_request` 中间件，卡在 Hermes bootstr
 现在 flush 的摘录**只从 user 轮次里选**：assistant 的动作、出图结果、台词都不进入回忆正文。
 理由与 X2 一致：模型输出是候选数据，不是权威事实。
 
-- 评测语料同步升为 	ests/fixtures/roleplay_recall_eval/v2.json（v1 保留作历史），
+- 评测语料同步升为 tests/fixtures/roleplay_recall_eval/v2.json（v1 保留作历史），
   其 summary.desired_fragments 第三项由 assistant 改到用户侧。
 - 真实安装：provider_version = 0a16adbe，已装进 momo 与 dongxue 两个 profile；
   旧插件目录备份为 life_engine.bak-20261203，旧回忆**未改写**（保留原样，可随时撤回）。
