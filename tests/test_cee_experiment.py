@@ -64,10 +64,12 @@ class ExperimentTests(unittest.TestCase):
         results = run_matrix(model, self.fixture, self.root)
         expected = sum(len(family['probes']) for family in self.fixture['families'].values()) * 4
         self.assertEqual(len(results), expected)
-        self.assertTrue(all(item['changed_when_masked'] is False for item in results))
+        self.assertTrue(all(item['changed_when_masked'] is False
+                            or item['changed_when_masked'] is None for item in results))
         summary = summarize(results, model_started=True)
         self.assertEqual(summary['probes'], expected)
         self.assertEqual(sum(item['probes'] for item in summary['by_group'].values()), expected)
+        self.assertGreaterEqual(summary['not_applicable'], 1)
 
     def test_masking_changes_answer_when_model_uses_context(self):
         model = EchoModel()

@@ -11,9 +11,26 @@ from .domain import (CeeError, CognitionRecord, CognitionStatus, Evidence, OpAct
 MAX_DAILY_CREATES = 3
 NEGATION_WORDS = ('不', '没', '别', '勿', '未', '无需', '不用', '不必', '不能', '不会', '不要', '并不')
 CONDITIONAL_PREFIXES = ('如果', '要是', '假如', '万一', '倘若')
-CLAUSE_SPLIT = re.compile(r'[，,。！？；;!?\n]+')
-QUOTE_PAIRS = ('「」', '『』', '“”', '"' + '"', "'" + "'")
+SENTENCE_SPLIT = re.compile(r'[。！？；;!?\n]+')
+CLAUSE_SPLIT = re.compile(r'[，,]+')
+QUOTE_PAIRS = ('「」', '『』', '“”', '""', "''")
 ASSISTANT_ONLY = 'CEE_EVIDENCE_ASSISTANT_ONLY'
+
+
+def _inside_quotes(clause, start, end):
+    """同字符引号要按出现顺序两两配对；find 同一个字符会返回同一位置。"""
+    for left, right in QUOTE_PAIRS:
+        if left == right:
+            positions = [index for index, char in enumerate(clause) if char == left]
+            pairs = list(zip(positions[0::2], positions[1::2]))
+        else:
+            opened = clause.find(left)
+            closed = clause.find(right, opened + 1) if opened >= 0 else -1
+            pairs = [(opened, closed)] if closed > opened else []
+        for opened, closed in pairs:
+            if opened < start and end <= closed:
+                return True
+    return False
 
 
 def clause_allows(clause, text):
@@ -22,20 +39,23 @@ def clause_allows(clause, text):
         return False
     if any(word in clause[:start] for word in NEGATION_WORDS):
         return False
-    for left, right in QUOTE_PAIRS:
-        opened, closed = clause.find(left), clause.find(right)
-        if 0 <= opened < start and start + len(text) <= (closed if closed > opened else -1):
-            return False
-    stripped = clause.strip()
-    if stripped.startswith(CONDITIONAL_PREFIXES) and any(word in clause for word in ('就', '那', '才')):
+    if _inside_quotes(clause, start, start + len(text)):
         return False
     return True
 
 
 def evidence_ok(quote, content):
-    for clause in CLAUSE_SPLIT.split(content):
-        if quote in clause and clause_allows(clause, quote):
-            return True
+    """整句级条件守卫 + 分句级否定/引语守卫。"""
+    for sentence in SENTENCE_SPLIT.split(content):
+        stripped = sentence.strip()
+        conditional = (stripped.startswith(CONDITIONAL_PREFIXES)
+                       and any(word in sentence for word in ('就', '那', '才')))
+        for clause in CLAUSE_SPLIT.split(sentence):
+            if quote in clause:
+                if conditional:
+                    return False
+                if clause_allows(clause, quote):
+                    return True
     return False
 
 
@@ -92,6 +112,10 @@ def validate_proposal(proposal, events, records, agent_id, today_creates=0,
     if proposal.get('action') != 'create':
         raise CeeError('CEE_PROPOSAL_INVALID')
 
+    claimed = proposal.get('reality_status')
+    if claimed not in (None, '', 'AGENT_INFERRED'):          # V5
+        raise CeeError('CEE_REALITY_DENIED')
+
     scope = _parse_scope(proposal)
     tags = proposal.get('context_tags')
     if not isinstance(tags, list) or not 1 <= len(tags) <= 4:
@@ -138,7 +162,8 @@ def validate_proposal(proposal, events, records, agent_id, today_creates=0,
         supersedes=supersedes, created_at=now, updated_at=now,
         expires_at=str(proposal.get('expires_at') or '').strip())
     payload = dict(record=record, model_id=model_id,
-                   rationale=reason, source=ProposalSource.REFLECTION)
+                   rationale=reason, source=ProposalSource.REFLECTION,
+                   action=(OpAction.SUPERSEDE if supersedes else OpAction.CREATE))
     return 'create', payload
 
 
@@ -147,3 +172,25 @@ def validate_owner_retract(records, cognition_id):
     if record is None:
         raise CeeError('CEE_NOT_FOUND')
     return record
+
+
+def validate_transition(records, cognition_id, action):
+    """owner/system 明确动作：confirm / contest / expire。"""
+    record = records.get(cognition_id)
+    if record is None:
+        raise CeeError('CEE_NOT_FOUND')
+    try:
+        target = OpAction(action)
+    except ValueError as exc:
+        raise CeeError('CEE_TRANSITION_INVALID') from exc
+    if target is OpAction.CONFIRM:
+        if record.status is not CognitionStatus.TENTATIVE:
+            raise CeeError('CEE_TRANSITION_INVALID')
+        if len({item.event_id for item in record.evidence_refs}) < 2:
+            raise CeeError('CEE_CONFIRM_NEEDS_TWO_EVENTS')
+    elif target in (OpAction.CONTEST, OpAction.EXPIRE):
+        if record.status not in (CognitionStatus.TENTATIVE, CognitionStatus.CONFIRMED):
+            raise CeeError('CEE_TRANSITION_INVALID')
+    else:
+        raise CeeError('CEE_TRANSITION_INVALID')
+    return record, target

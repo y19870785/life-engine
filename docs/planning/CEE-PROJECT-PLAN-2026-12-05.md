@@ -13,7 +13,8 @@
 
 **(1) Memory Runtime 无法承载"从原话派生推断"（Gemini 指出，已核实）**
 
-untime/life_engine/memory_runtime.py:347：
+
+untime/life_engine/memory_runtime.py:347：
 
 ```python
 if source.provenance.reality_status != p.reality_status:
@@ -25,7 +26,7 @@ if source.provenance.reality_status != p.reality_status:
 
 **(2) 逐字子串校验会放行否定句（Codex 指出，已复现）**
 
-现有 	ools/x2_self.py 的 _extract_items 用 	ext in turn 判定证据。实测：
+现有 tools/x2_self.py 的 _extract_items 用 text in turn 判定证据。实测：
 
 ```
 用户原话：我不是每次都希望你提醒我

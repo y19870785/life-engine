@@ -84,6 +84,24 @@ class ReflectTests(unittest.TestCase):
         result = reflect(self.store, 'agent-a', model, self.store.events())
         self.assertEqual(result['action'], 'create')
 
+    def test_supersede_retires_old_cognition(self):
+        add_event(self.store)
+        first = reflect(self.store, 'agent-a', FakeModel(proposal()), self.store.events(),
+                        explicit=True)
+        replacement = json.dumps({
+            'action': 'create', 'scope': 'user', 'context_tags': ['写代码'],
+            'claim': '用户写代码时可以短聊', 'evidence': [
+                {'event_id': 'evt-000001', 'quote': '别弹消息'}],
+            'reason': '改口', 'requested_status': 'tentative',
+            'supersedes': first['cognition_id']}, ensure_ascii=False)
+        second = reflect(self.store, 'agent-a', FakeModel(replacement), self.store.events(),
+                         explicit=True)
+        self.assertEqual(second['action'], 'supersede')
+        state = self.store.state()
+        self.assertEqual(state[first['cognition_id']].status, CognitionStatus.SUPERSEDED)
+        self.assertEqual(state[second['cognition_id']].supersedes, first['cognition_id'])
+        self.assertEqual([op.action.value for op in self.store.ops()], ['create', 'supersede'])
+
     def test_injection_excludes_retracted_and_labels_tentative(self):
         add_event(self.store)
         model = FakeModel(proposal())

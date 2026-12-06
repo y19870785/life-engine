@@ -37,6 +37,11 @@ class RetrieverTests(unittest.TestCase):
     def test_unrelated_query_returns_empty(self):
         self.assertEqual(retrieve([record()], '今天天气不错'), [])
 
+    def test_expired_record_is_excluded(self):
+        from dataclasses import replace
+        expired = replace(record(), expires_at='2020-01-01T00:00:00Z')
+        self.assertEqual(retrieve([expired], '我在写代码'), [])
+
     def test_budget_limits_selection(self):
         items = [record(cid='cog-%d' % index, claim='用户写代码时可能不想被打断' + '很长的说明' * 5)
                  for index in range(5)]

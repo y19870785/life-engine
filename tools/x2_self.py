@@ -33,11 +33,11 @@ CARD_FIELDS = ('address', 'recent', 'open_loops', 'rules')
 
 
 EXTRACT_PROMPT = (
-    '你是一个保守的信息提取器。只从「用户说过的话」里挑出值得记住的原句，不要改写、不要总结。\\n'
-    '输出严格 JSON：{"facts": [...], "open_loops": [...], "preferences": [...]}，没有就空数组。\\n'
-    '- facts：用户陈述的事实（近况、安排、身体状况等）\\n'
-    '- open_loops：用户提到但没结束的事（待办、约定、等待结果）\\n'
-    '- preferences：用户对相处方式的要求（怎么安慰、什么时候别打扰）\\n'
+    '你是一个保守的信息提取器。只从「用户说过的话」里挑出值得记住的原句，不要改写、不要总结。\n'
+    '输出严格 JSON：{"facts": [...], "open_loops": [...], "preferences": [...]}，没有就空数组。\n'
+    '- facts：用户陈述的事实（近况、安排、身体状况等）\n'
+    '- open_loops：用户提到但没结束的事（待办、约定、等待结果）\n'
+    '- preferences：用户对相处方式的要求（怎么安慰、什么时候别打扰）\n'
     '每条必须是用户原话里的**逐字子串**（可截取，不可改写），不超过 60 字。最多各 3 条。'
 )
 
@@ -48,35 +48,52 @@ MAX_FACT_BYTES = 120
 
 
 # 证据校验：候选必须落在完整分句里，且该分句在候选之前没有否定、候选不在引语里、
-# 不是条件句的结论。宁可不记，也不把否定句截成正面断言。
+# 条件句整句不采信。宁可不记，也不把否定句截成正面断言。
 NEGATION_WORDS = ('不', '没', '别', '勿', '未', '无需', '不用', '不必', '不能', '不会', '不要', '并不')
 CONDITIONAL_PREFIXES = ('如果', '要是', '假如', '万一', '倘若')
-CLAUSE_SPLIT = re.compile(r'[，,。！？；;!?\n]+')
+SENTENCE_SPLIT = re.compile(r'[。！？；;!?\n]+')
+CLAUSE_SPLIT = re.compile(r'[，,]+')
 QUOTE_PAIRS = ('「」', '『』', '“”', '"' + '"', "'" + "'")
+
+
+def _inside_quotes(clause, start, end):
+    """同字符引号要按出现顺序两两配对；find 同一个字符会返回同一位置。"""
+    for left, right in QUOTE_PAIRS:
+        if left == right:
+            positions = [index for index, char in enumerate(clause) if char == left]
+            pairs = list(zip(positions[0::2], positions[1::2]))
+        else:
+            opened = clause.find(left)
+            closed = clause.find(right, opened + 1) if opened >= 0 else -1
+            pairs = [(opened, closed)] if closed > opened else []
+        for opened, closed in pairs:
+            if opened < start and end <= closed:
+                return True
+    return False
 
 
 def _clause_allows(clause, text):
     start = clause.find(text)
     if start < 0:
         return False
-    prefix = clause[:start]
-    if any(word in prefix for word in NEGATION_WORDS):
+    if any(word in clause[:start] for word in NEGATION_WORDS):
         return False
-    for left, right in QUOTE_PAIRS:
-        opened, closed = clause.find(left), clause.find(right)
-        if 0 <= opened < start and start + len(text) <= (closed if closed > opened else -1):
-            return False
-    stripped = clause.strip()
-    if stripped.startswith(CONDITIONAL_PREFIXES) and any(word in clause for word in ('就', '那', '才')):
-        return False
-    return True
+    return not _inside_quotes(clause, start, start + len(text))
 
 
 def _evidence_ok(text, turn):
-    for clause in CLAUSE_SPLIT.split(turn):
-        if text in clause and _clause_allows(clause, text):
-            return True
+    for sentence in SENTENCE_SPLIT.split(turn):
+        stripped = sentence.strip()
+        conditional = (stripped.startswith(CONDITIONAL_PREFIXES)
+                       and any(word in sentence for word in ('就', '那', '才')))
+        for clause in CLAUSE_SPLIT.split(sentence):
+            if text in clause:
+                if conditional:
+                    return False
+                if _clause_allows(clause, text):
+                    return True
     return False
+
 
 def _extract_items(data, key, user_turns):
     items = data.get(key) or []

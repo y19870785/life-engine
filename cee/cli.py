@@ -8,7 +8,7 @@ from .domain import (Actor, CeeError, EvolutionOp, EventKind, ExperienceEvent, O
                      ProposalSource, Reality, Scope)
 from .retriever import retrieve
 from .store import Store
-from .validator import validate_owner_retract, validate_proposal
+from .validator import validate_owner_retract, validate_proposal, validate_transition
 from .reflector import reflect
 from .prompt import build_context
 
@@ -63,7 +63,7 @@ def cmd_submit(args):
         return 0
     record = payload['record']
     seq = store.next_op_seq()
-    op = EvolutionOp(op_seq=seq, action=OpAction.CREATE, target=record.cognition_id,
+    op = EvolutionOp(op_seq=seq, action=payload['action'], target=record.cognition_id,
                      source=payload['source'], model_id=args.model,
                      rationale=payload['rationale'], record=dict(record.to_dict()))
     store.append_op(op)
@@ -75,6 +75,16 @@ def cmd_retract(args):
     store = _store(args)
     record = validate_owner_retract(store.state(), args.id)
     op = EvolutionOp(op_seq=store.next_op_seq(), action=OpAction.RETRACT, target=record.cognition_id,
+                     source=ProposalSource.OWNER, rationale=args.reason)
+    store.append_op(op)
+    print(json.dumps(op.to_dict(), ensure_ascii=False))
+    return 0
+
+
+def cmd_transition(args):
+    store = _store(args)
+    record, action = validate_transition(store.state(), args.id, args.action)
+    op = EvolutionOp(op_seq=store.next_op_seq(), action=action, target=record.cognition_id,
                      source=ProposalSource.OWNER, rationale=args.reason)
     store.append_op(op)
     print(json.dumps(op.to_dict(), ensure_ascii=False))
@@ -173,6 +183,12 @@ def main(argv=None):
     retract.add_argument('--id', required=True)
     retract.add_argument('--reason', default='')
     retract.set_defaults(func=cmd_retract)
+
+    transition = sub.add_parser('transition')
+    transition.add_argument('--id', required=True)
+    transition.add_argument('--action', required=True, choices=['confirm', 'contest', 'expire'])
+    transition.add_argument('--reason', default='')
+    transition.set_defaults(func=cmd_transition)
 
     reflect_cmd = sub.add_parser('reflect')
     reflect_cmd.add_argument('--agent', required=True)
