@@ -145,9 +145,18 @@ def cmd_experiment(args):
         model, started = make_port(args.config), True
     else:
         raise CeeError('CEE_MODEL_MISSING')
-    results = run_matrix(model, fixture, args.out)
-    summary = summarize(results, model_started=started)
-    write_report(results, summary, args.out)
+    version = str(fixture.get('version') or '')
+    if version.startswith('CEE-EVAL-02'):
+        from pathlib import Path
+        from .experiment_v2 import run_matrix_v2, summarize as summarize_v2, write_report as write_v2
+        results = run_matrix_v2(model, fixture, args.out,
+                                blind_path=str(Path(args.out) / 'blind.json'))
+        summary = summarize_v2(results, model_started=started)
+        write_v2(results, summary, args.out)
+    else:
+        results = run_matrix(model, fixture, args.out)
+        summary = summarize(results, model_started=started)
+        write_report(results, summary, args.out)
     print(json.dumps(summary, ensure_ascii=False))
     return 0
 
