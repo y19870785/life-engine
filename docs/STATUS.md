@@ -79,6 +79,13 @@
 - CEE-4 门控未通过，未执行；就绪方案见 [CEE-4-READINESS](planning/CEE-4-READINESS-2026-12-06.md)。
 - 2026-12-06 审计后加固：SY-2 与 CEE 的 V4 守卫修掉英文引号与逗号条件句逃逸，CEE 补 supersede 版本链、V5 拒绝、过期过滤与时钟一致性。
 
+## 可复用化（2026-12-07）
+
+- pyproject.toml：pip install -e . 可安装，零运行时依赖；
+- life_engine/__init__.py 提供稳定导入面（版本、配置、三个运行时、DomainError），懒加载；
+- docs/LIBRARY.md 说明装配路径与当前限制（运行时需 onboarding 实例）；
+- examples/minimal_host.py 最小宿主示例；
+- **未做**：包内 7 个 hermes_* 宿主模块尚未外迁（核心导入不会加载它们）。
 ## 主线切换（2026-12-04）
 
 主线回到**活人感**：让昨天发生的事改变书瑶今天的选择。设计基线见
