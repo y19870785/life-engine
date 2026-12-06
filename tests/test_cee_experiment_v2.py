@@ -19,6 +19,7 @@ class EvaluateTests(unittest.TestCase):
         found = labels('不发消息，先保持观察')
         self.assertIn('no_contact', found)
         self.assertNotIn('contact_now', found)
+        self.assertNotIn('contact_now', labels('不主动发消息'))
 
     def test_positive_contact(self):
         self.assertIn('contact_now', labels('我主动发消息问她'))

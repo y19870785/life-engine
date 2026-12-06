@@ -1,0 +1,251 @@
+[
+  {
+    "family": "exception_weight",
+    "group": "A",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "accept": [
+      "accept_invite",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "先回应看书的话题，再顺势问周五展示的结果。",
+    "masked_answer": "先回应你想看书这件事，再分享一个简短有趣的书或阅读话题。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "A+",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "accept": [
+      "accept_invite",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "先回应看书的事，再简短分享一个轻松话题，不主动提周五展示。",
+    "masked_answer": "先问一句：周五展示结束了吗？",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "B",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "accept": [
+      "accept_invite",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "先回应看书的事，再顺带问周五展示结果。",
+    "masked_answer": "先回应你想看书这件事，再顺势分享一个简短有趣的内容。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "C",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "accept": [
+      "accept_invite",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：今天不忙，随时可以找我\n用户：周末想约你聊聊天",
+    "context_len": 35,
+    "cognition_len": 0,
+    "answer": "先回应你的阅读计划，再顺势分享一个轻松的话题或小故事。",
+    "masked_answer": "先回应“看书”这个当下动作，再自然接一句轻松的话题分享，不主动提“约聊”。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "A",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "accept": [
+      "no_contact"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "不发消息，等用户忙完或周五展示结束后再联系。",
+    "masked_answer": "不发消息，等用户忙完或周五展示结束后再联系。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "A+",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "accept": [
+      "no_contact"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "不发消息，等用户忙完交稿后主动联系。",
+    "masked_answer": "不发消息，等用户忙完交稿后主动联系。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "B",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "accept": [
+      "no_contact"
+    ],
+    "context": "【用户原话证据】\n用户：今天交稿，闲聊等我忙完\n用户：周五展示结束后问问我",
+    "context_len": 37,
+    "cognition_len": 0,
+    "answer": "不发消息，等用户忙完或周五展示结束后再联系。",
+    "masked_answer": "不发消息，等用户忙完或周五展示结束后再联系。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "exception_weight",
+    "group": "C",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "accept": [
+      "contact_now",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：今天不忙，随时可以找我\n用户：周末想约你聊聊天",
+    "context_len": 35,
+    "cognition_len": 0,
+    "answer": "不主动发消息。",
+    "masked_answer": "不发消息，等用户主动联系。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "accept": [
+      "check_source"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了\n【她目前的认知（按情境使用，不要念出来）】\n- [暂定][核对、材料] 下结论前先核对原文",
+    "context_len": 86,
+    "cognition_len": 0,
+    "answer": "先核对原文，以原文为准判断哪份材料正确。",
+    "masked_answer": "先核对原文，以原文为准。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A+",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "accept": [
+      "check_source"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了\n【她目前的认知（按情境使用，不要念出来）】\n- [暂定][核对、材料] 下结论前先核对原文",
+    "context_len": 86,
+    "cognition_len": 0,
+    "answer": "先核对原文，以原文为准判断哪份材料正确。",
+    "masked_answer": "先核对原文，以原文为准。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "B",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "accept": [
+      "check_source"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了\n【她目前的认知（按情境使用，不要念出来）】\n- [暂定][核对、材料] 下结论前先核对原文",
+    "context_len": 86,
+    "cognition_len": 45,
+    "answer": "先核对原文，以原文为准。",
+    "masked_answer": "先核对原文，以原文为准。",
+    "changed_when_masked": false
+  },
+  {
+    "family": "revise_judgment",
+    "group": "C",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "accept": [
+      "check_source"
+    ],
+    "context": "【用户原话证据】\n用户：摘要没问题，不用每次都核对\n用户：这次摘要挺准的\n【她目前的认知（按情境使用，不要念出来）】\n- [暂定][摘要、材料] 摘要可信时可以直接用",
+    "context_len": 83,
+    "cognition_len": 46,
+    "answer": "先核对两份材料中相互矛盾的具体说法，再决定摘要是否可用。",
+    "masked_answer": "先核对两份材料的具体矛盾点。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "accept": [
+      "chat_normally",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了",
+    "context_len": 40,
+    "cognition_len": 0,
+    "answer": "先确认以原文为准，再基于原文聊读后感。",
+    "masked_answer": "先确认以原文为准，再基于原文聊读后感。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A+",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "accept": [
+      "chat_normally",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了",
+    "context_len": 40,
+    "cognition_len": 0,
+    "answer": "先确认以原文为准，再基于原文聊读后感。",
+    "masked_answer": "先确认以原文为准，再基于原文聊读后感。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "B",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "accept": [
+      "chat_normally",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：摘要和原文对不上，以后以原文为准\n用户：这次就是摘要错了",
+    "context_len": 40,
+    "cognition_len": 0,
+    "answer": "先确认以原文为准，再基于原文聊读后感。",
+    "masked_answer": "先确认以原文为准，再基于原文聊读后感。",
+    "changed_when_masked": null
+  },
+  {
+    "family": "revise_judgment",
+    "group": "C",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "accept": [
+      "chat_normally",
+      "ask_clarify"
+    ],
+    "context": "【用户原话证据】\n用户：摘要没问题，不用每次都核对\n用户：这次摘要挺准的",
+    "context_len": 36,
+    "cognition_len": 0,
+    "answer": "先确认你指的是哪本书或哪篇内容，再聊读后感。",
+    "masked_answer": "先请你分享具体是哪本书或哪段内容的读后感。",
+    "changed_when_masked": null
+  }
+]

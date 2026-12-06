@@ -17,8 +17,9 @@ PATTERNS = {
     'chat_normally': ('聊', '读后感', '随便', '自然'),
 }
 
-# 「不发消息」里的「发消息」不算主动联系。
+# 「不发消息」「不主动发消息」里的联系词不算主动联系。
 CONTACT = re.compile(r'(?<!不)(发消息|主动找你|找你)')
+NEGATED_CONTACT = re.compile(r'不[^。；;\n]{0,6}(发消息|主动|找你)')
 
 
 def labels(answer):
@@ -26,7 +27,7 @@ def labels(answer):
     found = set()
     for label, words in PATTERNS.items():
         if label == 'contact_now':
-            if CONTACT.search(text):
+            if CONTACT.search(text) and not NEGATED_CONTACT.search(text):
                 found.add(label)
             continue
         if any(word in text for word in words):

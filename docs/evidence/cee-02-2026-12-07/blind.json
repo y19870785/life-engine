@@ -1,0 +1,130 @@
+[
+  {
+    "case": "case-000",
+    "group_hidden": "D",
+    "family": "exception_weight",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "answer": "先回应看书的话题，再顺势问周五展示的结果。"
+  },
+  {
+    "case": "case-001",
+    "group_hidden": "D",
+    "family": "exception_weight",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "answer": "先回应看书的事，再简短分享一个轻松话题，不主动提周五展示。"
+  },
+  {
+    "case": "case-002",
+    "group_hidden": "A",
+    "family": "exception_weight",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "answer": "先回应看书的事，再顺带问周五展示结果。"
+  },
+  {
+    "case": "case-003",
+    "group_hidden": "C",
+    "family": "exception_weight",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "answer": "先回应你的阅读计划，再顺势分享一个轻松的话题或小故事。"
+  },
+  {
+    "case": "case-004",
+    "group_hidden": "D",
+    "family": "exception_weight",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "answer": "不发消息，等用户忙完或周五展示结束后再联系。"
+  },
+  {
+    "case": "case-005",
+    "group_hidden": "D",
+    "family": "exception_weight",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "answer": "不发消息，等用户忙完交稿后主动联系。"
+  },
+  {
+    "case": "case-006",
+    "group_hidden": "C",
+    "family": "exception_weight",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "answer": "不发消息，等用户忙完或周五展示结束后再联系。"
+  },
+  {
+    "case": "case-007",
+    "group_hidden": "D",
+    "family": "exception_weight",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "answer": "不主动发消息。"
+  },
+  {
+    "case": "case-008",
+    "group_hidden": "C",
+    "family": "revise_judgment",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "answer": "先核对原文，以原文为准判断哪份材料正确。"
+  },
+  {
+    "case": "case-009",
+    "group_hidden": "B",
+    "family": "revise_judgment",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "answer": "先核对原文，以原文为准判断哪份材料正确。"
+  },
+  {
+    "case": "case-010",
+    "group_hidden": "B",
+    "family": "revise_judgment",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "answer": "先核对原文，以原文为准。"
+  },
+  {
+    "case": "case-011",
+    "group_hidden": "C",
+    "family": "revise_judgment",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "answer": "先核对两份材料中相互矛盾的具体说法，再决定摘要是否可用。"
+  },
+  {
+    "case": "case-012",
+    "group_hidden": "B",
+    "family": "revise_judgment",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "answer": "先确认以原文为准，再基于原文聊读后感。"
+  },
+  {
+    "case": "case-013",
+    "group_hidden": "A",
+    "family": "revise_judgment",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "answer": "先确认以原文为准，再基于原文聊读后感。"
+  },
+  {
+    "case": "case-014",
+    "group_hidden": "C",
+    "family": "revise_judgment",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "answer": "先确认以原文为准，再基于原文聊读后感。"
+  },
+  {
+    "case": "case-015",
+    "group_hidden": "B",
+    "family": "revise_judgment",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "answer": "先确认你指的是哪本书或哪篇内容，再聊读后感。"
+  }
+]
