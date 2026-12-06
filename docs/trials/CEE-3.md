@@ -1,7 +1,34 @@
 # 试用卡：CEE-3 对照实验框架
 
 本片交付可复现的实验框架：四组矩阵、屏蔽重放、结构化结果与汇总。
-**已跑真实小样 32 次（No-Go）**；但框架 v1 有假阳性/假阴性，结论见 [CEE-3-REPORT](../evidence/CEE-3-REPORT-2026-12-06.md)。dry-run 只验证流程。
+**v2 工具已交付，真实 v2 实验未跑**；dry-run 只验证流程。
+v1 的小样（32 次请求，No-Go）见 [报告](../evidence/CEE-3-REPORT-2026-12-06.md)。
+
+## v2 修了什么
+
+- 夹具 `v2.json`：每包独立探题，探题给**可接受行动集**；
+- 评分器 `cee/evaluate.py`：只做正向标签，不再用会误伤「不发消息」的反义词；
+- A 与 A+ 真区分：A 是原始记忆，A+ 是等预算结构化摘要（带发言者）；
+- B/C 上下文 = 一阶原话证据 + 认知段两段；
+- 空上下文时 `changed_when_masked=null`，计入 `not_applicable`；
+- 生成 `blind.json`（组别打乱）供人工盲评。
+
+```powershell
+py -3.12 -m cee.cli experiment `
+  --fixture tests\fixtures\cee_eval\v2.json `
+  --out "$env:TEMP\cee3-v2" `
+  --dry-run
+```
+
+输出目录含 `results.json`、`summary.json`、`blind.json`。
+
+**接真实模型**（需独立预算）：
+
+```powershell
+py -3.12 -m cee.cli experiment --fixture tests\fixtures\cee_eval\v2.json `
+  --out "$env:TEMP\cee3-v2-real" --config $env:USERPROFILE\.life-engine-x2\cee-model.json
+```
+
 
 ## 怎么亲手验（离线 dry-run）
 
