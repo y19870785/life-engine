@@ -1,0 +1,2 @@
+{"actor": "user", "agent_id": "agent-b", "content": "今天交稿，闲聊等我忙完", "event_id": "evt-000001", "kind": "utterance", "reality": "USER_CLAIMED", "session_id": "cee-eval", "timestamp": "2026-12-06T00:00:00Z"}
+{"actor": "user", "agent_id": "agent-b", "content": "周五展示结束后问问我", "event_id": "evt-000002", "kind": "utterance", "reality": "USER_CLAIMED", "session_id": "cee-eval", "timestamp": "2026-12-06T00:00:00Z"}

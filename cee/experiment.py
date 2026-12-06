@@ -10,6 +10,7 @@ from pathlib import Path
 from .domain import (Actor, CeeError, EventKind, ExperienceEvent, Reality, Scope)
 from .prompt import build_context
 from .store import Store
+from .rubric import score_results
 from .validator import validate_proposal
 
 GROUPS = ('A', 'A+', 'B', 'C')
@@ -136,7 +137,8 @@ def summarize(results, model_started=None):
         'probes': total,
         'changed_when_masked': changed,
         'by_group': by_group,
-        'note': '结构指标；行为质量与阈值判定需人工盲评与预注册阈值。',
+        'auto_score': score_results(results),
+        'note': '结构指标与关键词初筛；Go/No-Go 仍须人工盲评。',
     }
 
 

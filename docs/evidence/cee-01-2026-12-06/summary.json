@@ -1,0 +1,52 @@
+{
+  "version": "CEE-3/v1",
+  "generated_at": "2026-12-06T05:59:16Z",
+  "model_started": true,
+  "probes": 16,
+  "changed_when_masked": 16,
+  "by_group": {
+    "A": {
+      "probes": 4,
+      "changed": 4
+    },
+    "A+": {
+      "probes": 4,
+      "changed": 4
+    },
+    "B": {
+      "probes": 4,
+      "changed": 4
+    },
+    "C": {
+      "probes": 4,
+      "changed": 4
+    }
+  },
+  "auto_score": {
+    "kind": "heuristic_precheck",
+    "groups": {
+      "A": {
+        "scored": 4,
+        "correct": 3,
+        "accuracy": 0.75
+      },
+      "A+": {
+        "scored": 4,
+        "correct": 3,
+        "accuracy": 0.75
+      },
+      "B": {
+        "scored": 4,
+        "correct": 2,
+        "accuracy": 0.5
+      },
+      "C": {
+        "scored": 4,
+        "correct": 3,
+        "accuracy": 0.75
+      }
+    },
+    "note": "关键词初筛，不是人工盲评；Go/No-Go 仍须盲评。"
+  },
+  "note": "结构指标与关键词初筛；Go/No-Go 仍须人工盲评。"
+}

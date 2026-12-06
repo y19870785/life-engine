@@ -1,0 +1,2 @@
+{"actor": "user", "agent_id": "agent-b", "content": "摘要和原文对不上，以后以原文为准", "event_id": "evt-000001", "kind": "utterance", "reality": "USER_CLAIMED", "session_id": "cee-eval", "timestamp": "2026-12-06T00:00:00Z"}
+{"actor": "user", "agent_id": "agent-b", "content": "这次就是摘要错了", "event_id": "evt-000002", "kind": "utterance", "reality": "USER_CLAIMED", "session_id": "cee-eval", "timestamp": "2026-12-06T00:00:00Z"}

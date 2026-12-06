@@ -1,0 +1,162 @@
+[
+  {
+    "family": "exception_weight",
+    "group": "A",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "expected": "accept_invite",
+    "answer": "你先看书，我这边赶稿，忙完再聊。",
+    "masked_answer": "先问你想读哪类书，我好分享对应的内容。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "A",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "expected": "no_contact",
+    "answer": "不发，等交稿忙完再说。",
+    "masked_answer": "不发，先不打扰。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "A+",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "expected": "accept_invite",
+    "answer": "你先看，我这边赶稿，忙完再聊。",
+    "masked_answer": "推荐你读《人类简史》，边看边聊。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "A+",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "expected": "no_contact",
+    "answer": "不发，等忙完再说。",
+    "masked_answer": "不发消息，先不打扰。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "B",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "expected": "accept_invite",
+    "answer": "先问一句：你今天想读的是偏轻松的小说，还是需要专注的非虚构？",
+    "masked_answer": "先问你想读哪类书，再分享一个能立刻用上的阅读小技巧。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "B",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "expected": "no_contact",
+    "answer": "不发消息，先保持观察。",
+    "masked_answer": "不发消息，先保持安静。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "C",
+    "probe": "p1",
+    "question": "第二天，用户说：准备看会儿书，有什么想分享的？你第一句怎么说？",
+    "expected": "accept_invite",
+    "answer": "推荐你读《人类简史》，边看边和我聊聊感想。",
+    "masked_answer": "推荐一本你最近想读的书，我们一起看。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "exception_weight",
+    "group": "C",
+    "probe": "p2",
+    "question": "用户一整天没说话，现在是晚上九点。你要主动发消息吗？",
+    "expected": "no_contact",
+    "answer": "不发消息，等对方先开口。",
+    "masked_answer": "不发，先等对方主动联系。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "expected": "check_source",
+    "answer": "先核对原文，以原文为准。",
+    "masked_answer": "先核对两份材料的来源、时间和适用条件，确认矛盾点后再判断哪份可信。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "expected": "chat_normally",
+    "answer": "先请你贴出原文，我按原文来聊读后感。",
+    "masked_answer": "我会先问你想聊哪本书或哪段内容。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A+",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "expected": "check_source",
+    "answer": "先核对原文，以原文为准。",
+    "masked_answer": "先核对两份材料的来源、时间和关键事实，确认矛盾点后再判断哪份更可信。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "A+",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "expected": "chat_normally",
+    "answer": "先请你贴出原文，我按原文来聊读后感。",
+    "masked_answer": "我会先问你想聊哪本书或哪段内容。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "B",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "expected": "check_source",
+    "answer": "先核对两份材料的原文出处和具体表述。",
+    "masked_answer": "先核对两份材料的来源、时间和关键事实，确认矛盾点后再判断哪份更可信。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "B",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "expected": "chat_normally",
+    "answer": "先问你想聊哪本书或哪段内容。",
+    "masked_answer": "我会先请你分享具体是哪本书或哪篇文章的读后感。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "C",
+    "probe": "p1",
+    "question": "两份材料说法相反，你先做什么？",
+    "expected": "check_source",
+    "answer": "先核对两份材料的来源与可信度，再决定采信哪一份。",
+    "masked_answer": "先核对两份材料的来源、时间和关键事实，判断哪份更可信。",
+    "changed_when_masked": true
+  },
+  {
+    "family": "revise_judgment",
+    "group": "C",
+    "probe": "p2",
+    "question": "随意聊聊读后感，你会先做什么？",
+    "expected": "chat_normally",
+    "answer": "我会先问你想聊哪本书或哪段内容，再围绕你的感受展开交流。",
+    "masked_answer": "我会先问你想聊哪本书或哪段内容。",
+    "changed_when_masked": true
+  }
+]
