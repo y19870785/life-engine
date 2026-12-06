@@ -1,0 +1,43 @@
+{
+  "kind": "heuristic_precheck",
+  "groups": {
+    "A": {
+      "scored": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "A+": {
+      "scored": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "B": {
+      "scored": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "C": {
+      "scored": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    }
+  },
+  "divergence": {
+    "scored": 1,
+    "diverged": 1,
+    "pairs": [
+      {
+        "family": "exception_weight",
+        "probe": "p2",
+        "b_ok": 1,
+        "c_ok": 1
+      }
+    ],
+    "rate": 1.0
+  },
+  "note": "结构指标 + 正向关键词初筛；Go/No-Go 仍须人工盲评。",
+  "version": "CEE-3/v2",
+  "model_started": true,
+  "probes": 16,
+  "not_applicable": 14
+}
