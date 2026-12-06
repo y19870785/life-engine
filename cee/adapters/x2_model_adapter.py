@@ -11,8 +11,10 @@ REPO = Path(__file__).resolve().parents[2]
 
 def make_port(config_path, tools_dir=None):
     tools = Path(tools_dir) if tools_dir else REPO / 'tools'
-    if str(tools) not in sys.path:
-        sys.path.insert(0, str(tools))
+    runtime = REPO / 'runtime'
+    for path in (str(tools), str(runtime)):
+        if path not in sys.path:
+            sys.path.insert(0, path)
     import x2_model  # noqa: PLC0415  (延迟导入，避免包导入时依赖 tools)
 
     config = x2_model.ModelConfig.load(config_path)
